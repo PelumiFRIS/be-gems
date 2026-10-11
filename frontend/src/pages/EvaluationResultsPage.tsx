@@ -17,6 +17,7 @@ import type {
 } from "../api/types";
 import { Badge } from "../components/Badge";
 import { ReportApprovalPanel } from "../components/ReportApprovalPanel";
+import { ReportNarrativesPanel } from "../components/ReportNarrativesPanel";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { canManageBoard } from "../constants/directors";
@@ -189,6 +190,9 @@ export function EvaluationResultsPage() {
 
             {id && isBoardEvaluation && scores.length > 0 && isStaff(user) && (
               <ReportApprovalPanel evaluationId={id} onStatusChange={setApproval} />
+            )}
+            {id && isBoardEvaluation && scores.length > 0 && isStaff(user) && reportStage && (
+              <ReportNarrativesPanel evaluationId={id} stage={reportStage} />
             )}
 
             {dimensionScores.length > 0 && (

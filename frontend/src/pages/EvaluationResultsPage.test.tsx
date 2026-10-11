@@ -6,10 +6,12 @@ import type {
   EvaluationDetail,
   FindingSummary,
   ReportApprovalStatus,
+  ReportNarratives,
   ScoreRowSummary,
   UserSummary,
 } from "../api/types";
 import { approveReport, getReportApproval, returnReport } from "../api/reportApproval";
+import { getReportNarratives, resetReportNarrative, saveReportNarrative } from "../api/reportNarratives";
 import { useAuth } from "../context/AuthContext";
 import { getEvaluation } from "../api/evaluations";
 import { createFinding, listFindings } from "../api/findings";
@@ -49,6 +51,44 @@ vi.mock("../api/reportApproval", () => ({
   approveReport: vi.fn(),
   returnReport: vi.fn(),
 }));
+
+vi.mock("../api/reportNarratives", () => ({
+  getReportNarratives: vi.fn(),
+  saveReportNarrative: vi.fn(),
+  resetReportNarrative: vi.fn(),
+}));
+
+const mockedGetReportNarratives = vi.mocked(getReportNarratives);
+const mockedSaveReportNarrative = vi.mocked(saveReportNarrative);
+const mockedResetReportNarrative = vi.mocked(resetReportNarrative);
+
+const GENERATED_SUMMARY = "The 2026 evaluation of the Board assessed the Board across 18 governance dimensions.";
+
+function narrativesFixture(overrides: Partial<ReportNarratives> = {}): ReportNarratives {
+  return {
+    editable: true,
+    lockedReason: null,
+    sections: [
+      {
+        section: "EXECUTIVE_SUMMARY",
+        title: "Executive Summary",
+        generatedText: GENERATED_SUMMARY,
+        editedText: null,
+        updatedByName: null,
+        updatedAt: null,
+      },
+      {
+        section: "CONCLUSION",
+        title: "Conclusion",
+        generatedText: "Overall, the Board is operating at Level 4.",
+        editedText: "We thank the Board.",
+        updatedByName: "Eve Evaluator",
+        updatedAt: "2026-10-09T10:00:00Z",
+      },
+    ],
+    ...overrides,
+  };
+}
 
 const mockedGetBenchmarkComparison = vi.mocked(getBenchmarkComparison);
 const mockedGetReportApproval = vi.mocked(getReportApproval);
@@ -226,6 +266,70 @@ describe("EvaluationResultsPage", () => {
     mockedListFindings.mockResolvedValue([]);
     mockedGetBenchmarkComparison.mockResolvedValue({ rows: [], belowCount: 0 });
     mockedGetReportApproval.mockResolvedValue(approvalStatus());
+    mockedGetReportNarratives.mockResolvedValue(narrativesFixture());
+  });
+
+  it("lets staff rewrite a report section, starting from the generated text", async () => {
+    mockedGetEvaluation.mockResolvedValue(boardEvaluationDetail("SCORED"));
+    mockedGetScores.mockResolvedValue(boardScores);
+    const saved = narrativesFixture();
+    saved.sections[0] = {
+      ...saved.sections[0],
+      editedText: "The Board performed well.",
+      updatedByName: "Cara Secretary",
+    };
+    mockedSaveReportNarrative.mockResolvedValue(saved);
+
+    renderPage();
+
+    expect(await screen.findByText(GENERATED_SUMMARY)).toBeInTheDocument();
+    const summaryItem = screen.getByRole("heading", { name: "Executive Summary" }).closest(".narrative-item")!;
+    expect(within(summaryItem as HTMLElement).getByText("Generated")).toBeInTheDocument();
+    await userEvent.click(within(summaryItem as HTMLElement).getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("Executive Summary text");
+    expect(editor).toHaveValue(GENERATED_SUMMARY);
+    await userEvent.clear(editor);
+    await userEvent.type(editor, "The Board performed well.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mockedSaveReportNarrative).toHaveBeenCalledWith(EVAL_ID, "EXECUTIVE_SUMMARY", "The Board performed well.");
+    expect(await screen.findByText("The Board performed well.")).toBeInTheDocument();
+    expect(within(summaryItem as HTMLElement).getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("restores the generated text for an edited section", async () => {
+    mockedGetEvaluation.mockResolvedValue(boardEvaluationDetail("SCORED"));
+    mockedGetScores.mockResolvedValue(boardScores);
+    const restored = narrativesFixture();
+    restored.sections[1] = { ...restored.sections[1], editedText: null, updatedByName: null };
+    mockedResetReportNarrative.mockResolvedValue(restored);
+
+    renderPage();
+
+    expect(await screen.findByText("We thank the Board.")).toBeInTheDocument();
+    expect(screen.getByText("by Eve Evaluator")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Restore generated text" }));
+
+    expect(mockedResetReportNarrative).toHaveBeenCalledWith(EVAL_ID, "CONCLUSION");
+    expect(await screen.findByText("Overall, the Board is operating at Level 4.")).toBeInTheDocument();
+  });
+
+  it("locks the report text once the report is approved", async () => {
+    mockedGetEvaluation.mockResolvedValue(boardEvaluationDetail("SCORED"));
+    mockedGetScores.mockResolvedValue(boardScores);
+    mockedGetReportNarratives.mockResolvedValue(
+      narrativesFixture({
+        editable: false,
+        lockedReason: "The report has been approved, so its text can no longer be changed",
+      }),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText("The report has been approved, so its text can no longer be changed"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   it("moves the report on to the next approval stage", async () => {

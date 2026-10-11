@@ -211,6 +211,24 @@ export interface ReportApprovalStatus {
   approveLabel: string | null;
 }
 
+export type NarrativeSection = "EXECUTIVE_SUMMARY" | "BACKGROUND" | "OBJECTIVES" | "SCOPE" | "CONCLUSION";
+
+export interface NarrativeSummary {
+  section: NarrativeSection;
+  title: string;
+  generatedText: string;
+  /** Null while the report uses the generated wording. */
+  editedText: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+export interface ReportNarratives {
+  editable: boolean;
+  lockedReason: string | null;
+  sections: NarrativeSummary[];
+}
+
 export interface MyBoardReport {
   evaluationId: string;
   year: number;

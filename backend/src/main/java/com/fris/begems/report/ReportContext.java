@@ -57,6 +57,7 @@ record ReportContext(
         SkillsMatrix skills,
         Benchmarks benchmarks,
         List<ReportApprovalEvent> approvalHistory,
+        Map<NarrativeSection, String> narratives,
         LocalDate generatedOn) {
 
     Map<UUID, Director> directorsById() {

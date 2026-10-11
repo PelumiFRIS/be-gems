@@ -94,6 +94,7 @@ public class ReportService {
     private final ReportApprovalEventRepository approvalEventRepository;
     private final FinalReportRepository finalReportRepository;
     private final BoardReportAccess boardReportAccess;
+    private final ReportNarrativeRepository narrativeRepository;
 
     public ReportService(EvaluationRepository evaluationRepository,
             EvaluationRespondentRepository respondentRepository, ResponseRepository responseRepository,
@@ -107,7 +108,9 @@ public class ReportService {
             CorrectiveActionRepository correctiveActionRepository, BoardReportWriter boardReportWriter,
             DirectorReportWriter directorReportWriter, AuditLogService auditLogService, SkillService skillService,
             BenchmarkService benchmarkService, ReportApprovalEventRepository approvalEventRepository,
-            FinalReportRepository finalReportRepository, BoardReportAccess boardReportAccess) {
+            FinalReportRepository finalReportRepository, BoardReportAccess boardReportAccess,
+            ReportNarrativeRepository narrativeRepository) {
+        this.narrativeRepository = narrativeRepository;
         this.skillService = skillService;
         this.benchmarkService = benchmarkService;
         this.approvalEventRepository = approvalEventRepository;
@@ -196,6 +199,11 @@ public class ReportService {
                 safeFileName(boardReportFileName(ctx, "")), html));
     }
 
+    /** The wording the report would use for each editable section if staff hadn't rewritten it. */
+    public Map<NarrativeSection, String> defaultNarratives(Evaluation evaluation) {
+        return boardReportWriter.defaultNarratives(loadContext(evaluation));
+    }
+
     private static String boardReportFileName(ReportContext ctx, String suffix) {
         return ctx.organization().getName() + " - Board Evaluation Report " + ctx.evaluation().getYear() + suffix
                 + ".html";
@@ -263,6 +271,10 @@ public class ReportService {
                 skillService.matrixFor(board.getId()),
                 benchmarkService.benchmarksFor(organization.getId()),
                 approvalEventRepository.findByEvaluationIdOrderByCreatedAtAsc(evaluation.getId()),
+                evaluation.getEvaluationType() == EvaluationType.BOARD
+                        ? narrativeRepository.findByEvaluationId(evaluation.getId()).stream()
+                                .collect(Collectors.toMap(ReportNarrative::getSection, ReportNarrative::getText))
+                        : Map.of(),
                 LocalDate.now());
     }
 

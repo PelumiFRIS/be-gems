@@ -99,7 +99,7 @@ class BoardReportWriter {
 
         executiveSummary(html, ctx, results);
         background(html, ctx);
-        objectives(html);
+        objectives(html, ctx);
         scope(html, ctx, results);
         methodology(html, ctx, results);
         framework(html, ctx);
@@ -134,7 +134,46 @@ class BoardReportWriter {
                 new String[] {"Participation", results.submitted() + " of " + results.invited(), "questionnaires submitted"},
                 new String[] {"Findings", String.valueOf(ctx.findings().size()),
                         criticalOrHigh + " critical or high severity"}));
+        narrative(html, ctx, NarrativeSection.EXECUTIVE_SUMMARY, executiveSummaryText(ctx, results));
+    }
 
+    /**
+     * Generated wording for each editable section, in the same plain-text form staff edit: blocks separated by a
+     * blank line, with a block of lines starting "- " rendered as a bulleted list.
+     */
+    Map<NarrativeSection, String> defaultNarratives(ReportContext ctx) {
+        Results results = new Results(ctx);
+        Map<NarrativeSection, String> texts = new EnumMap<>(NarrativeSection.class);
+        texts.put(NarrativeSection.EXECUTIVE_SUMMARY, String.join("\n\n", executiveSummaryText(ctx, results)));
+        texts.put(NarrativeSection.BACKGROUND, String.join("\n\n", backgroundText(ctx)));
+        texts.put(NarrativeSection.OBJECTIVES, String.join("\n\n", objectivesText()));
+        texts.put(NarrativeSection.SCOPE, String.join("\n\n", scopeText(ctx, results)));
+        texts.put(NarrativeSection.CONCLUSION, String.join("\n\n", conclusionText(ctx, results)));
+        return texts;
+    }
+
+    private static void narrative(ReportHtmlBuilder html, ReportContext ctx, NarrativeSection section,
+            List<String> generated) {
+        String edited = ctx.narratives().get(section);
+        List<String> blocks = edited == null ? generated
+                : Arrays.stream(edited.replace("\r\n", "\n").split("\n\\s*\n")).map(String::strip)
+                        .filter(b -> !b.isEmpty()).toList();
+        for (String block : blocks) {
+            List<String> lines = block.lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+            if (lines.stream().allMatch(l -> l.startsWith("- "))) {
+                html.bullets(lines.stream().map(l -> l.substring(2).strip()).toList());
+            } else {
+                html.paragraph(String.join(" ", lines));
+            }
+        }
+    }
+
+    private static String bulletBlock(List<String> items) {
+        return items.stream().map(i -> "- " + i).collect(Collectors.joining("\n"));
+    }
+
+    private List<String> executiveSummaryText(ReportContext ctx, Results results) {
+        List<String> blocks = new ArrayList<>();
         StringBuilder headline = new StringBuilder("The ").append(ctx.evaluation().getYear())
                 .append(" evaluation of the ").append(ctx.board().getName()).append(" of ")
                 .append(ctx.organization().getName()).append(" assessed the Board across ")
@@ -153,56 +192,68 @@ class BoardReportWriter {
                     .append(m.getDescription().toLowerCase()));
             headline.append(".");
         }
-        html.paragraph(headline.toString());
+        blocks.add(headline.toString());
 
         if (!results.ranked().isEmpty()) {
-            html.paragraph("The strongest-rated areas were " + describe(topN(results.ranked(), 3), ctx)
+            blocks.add("The strongest-rated areas were " + describe(topN(results.ranked(), 3), ctx)
                     + ". The areas requiring the most attention were "
                     + describe(topN(results.rankedAscending(), 3), ctx) + ".");
         }
         if (ctx.findings().isEmpty()) {
-            html.paragraph("No findings have been recorded against this evaluation yet.");
+            blocks.add("No findings have been recorded against this evaluation yet.");
         } else {
-            html.paragraph(plural(ctx.findings().size(), "finding was", "findings were") + " recorded ("
+            blocks.add(plural(ctx.findings().size(), "finding was", "findings were") + " recorded ("
                     + severityBreakdown(ctx.findings()) + "), supported by "
                     + plural(ctx.recommendations().size(), "recommendation", "recommendations") + " and "
                     + plural(ctx.actions().size(), "corrective action", "corrective actions")
                     + ", which are set out in sections 15 to 18.");
         }
+        return blocks;
     }
 
     private void background(ReportHtmlBuilder html, ReportContext ctx) {
-        html.section("Background")
-                .paragraph(ctx.organization().getName() + " is committed to high standards of corporate governance. "
+        html.section("Background");
+        narrative(html, ctx, NarrativeSection.BACKGROUND, backgroundText(ctx));
+    }
+
+    private List<String> backgroundText(ReportContext ctx) {
+        return List.of(ctx.organization().getName() + " is committed to high standards of corporate governance. "
                         + "The " + frameworkName(ctx) + " expects boards to undertake a formal and rigorous annual "
                         + "evaluation of the performance of the Board, its committees, the Chairman and individual "
-                        + "directors.")
-                .paragraph("This report sets out the results of the " + ctx.evaluation().getYear()
+                        + "directors.",
+                "This report sets out the results of the " + ctx.evaluation().getYear()
                         + " evaluation of the " + ctx.board().getName() + ", conducted through the BE-GEMS board "
                         + "evaluation platform.");
     }
 
-    private void objectives(ReportHtmlBuilder html) {
-        html.section("Objectives")
-                .paragraph("The evaluation was designed to:")
-                .bullets(List.of(
-                        "assess how effectively the Board discharges its oversight and strategic responsibilities;",
-                        "measure governance maturity across each dimension of the governance framework;",
-                        "identify strengths to sustain and gaps to address;",
-                        "agree recommendations and a time-bound action plan for improvement; and",
-                        "establish a baseline for tracking governance improvement year on year."));
+    private void objectives(ReportHtmlBuilder html, ReportContext ctx) {
+        html.section("Objectives");
+        narrative(html, ctx, NarrativeSection.OBJECTIVES, objectivesText());
+    }
+
+    private static List<String> objectivesText() {
+        return List.of("The evaluation was designed to:", bulletBlock(List.of(
+                "assess how effectively the Board discharges its oversight and strategic responsibilities;",
+                "measure governance maturity across each dimension of the governance framework;",
+                "identify strengths to sustain and gaps to address;",
+                "agree recommendations and a time-bound action plan for improvement; and",
+                "establish a baseline for tracking governance improvement year on year.")));
     }
 
     private void scope(ReportHtmlBuilder html, ReportContext ctx, Results results) {
-        html.section("Scope")
-                .paragraph("The evaluation covered the " + ctx.board().getName() + ", comprising "
+        html.section("Scope");
+        narrative(html, ctx, NarrativeSection.SCOPE, scopeText(ctx, results));
+    }
+
+    private List<String> scopeText(ReportContext ctx, Results results) {
+        return List.of("The evaluation covered the " + ctx.board().getName() + ", comprising "
                         + plural(ctx.directors().size(), "director", "directors") + " and "
                         + plural(ctx.committees().size(), "board committee", "board committees") + ", for the "
                         + ctx.evaluation().getYear() + " evaluation cycle (evaluation period: "
                         + ReportFormat.period(ctx.evaluation().getStartDate(), ctx.evaluation().getCloseDate())
-                        + ").")
-                .paragraph("The following governance dimensions were assessed:")
-                .bullets(results.dimensionScores().keySet().stream().map(ctx::dimensionName).toList());
+                        + ").",
+                "The following governance dimensions were assessed:",
+                bulletBlock(results.dimensionScores().keySet().stream().map(ctx::dimensionName).toList()));
     }
 
     private void methodology(ReportHtmlBuilder html, ReportContext ctx, Results results) {
@@ -636,6 +687,11 @@ class BoardReportWriter {
 
     private void conclusion(ReportHtmlBuilder html, ReportContext ctx, Results results) {
         html.section("Conclusion");
+        narrative(html, ctx, NarrativeSection.CONCLUSION, conclusionText(ctx, results));
+    }
+
+    private List<String> conclusionText(ReportContext ctx, Results results) {
+        List<String> blocks = new ArrayList<>();
         StringBuilder text = new StringBuilder("Overall, the ").append(ctx.board().getName());
         results.boardMaturity().ifPresentOrElse(
                 m -> text.append(" is operating at governance maturity Level ").append(m.getLevel()).append(" (")
@@ -646,19 +702,20 @@ class BoardReportWriter {
                     .append(" (").append(results.bgeiBand()).append(")");
         }
         text.append(".");
-        html.paragraph(text.toString());
+        blocks.add(text.toString());
         if (ctx.recommendations().isEmpty() && ctx.actions().isEmpty()) {
-            html.paragraph("Sustaining the strengths identified in this report and addressing the lower-rated areas "
+            blocks.add("Sustaining the strengths identified in this report and addressing the lower-rated areas "
                     + "will be central to strengthening governance ahead of the next evaluation.");
         } else {
-            html.paragraph("Timely implementation of the "
+            blocks.add("Timely implementation of the "
                     + plural(ctx.recommendations().size(), "recommendation", "recommendations") + " and "
                     + plural(ctx.actions().size(), "corrective action", "corrective actions")
                     + " in this report, tracked through the action plan, will be central to strengthening "
                     + "governance ahead of the next evaluation.");
         }
-        html.paragraph("Progress against the action plan should be reviewed by the Board during the year and "
+        blocks.add("Progress against the action plan should be reviewed by the Board during the year and "
                 + "re-assessed at the next annual evaluation.");
+        return blocks;
     }
 
     private void appendices(ReportHtmlBuilder html, ReportContext ctx, Results results) {

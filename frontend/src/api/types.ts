@@ -159,7 +159,7 @@ export interface CreateCommitteePayload {
   mandate?: string;
 }
 
-export type EvaluationType = "BOARD" | "DIRECTOR_PEER";
+export type EvaluationType = "BOARD" | "DIRECTOR_PEER" | "COMMITTEE" | "CHAIRMAN";
 export type EvaluationStatus = "DRAFT" | "LAUNCHED" | "CLOSED" | "SCORED";
 export type RespondentStatus = "INVITED" | "IN_PROGRESS" | "SUBMITTED";
 export type ConfidentialityMode = "IDENTIFIED" | "CONFIDENTIAL" | "ANONYMOUS";
@@ -177,6 +177,9 @@ export interface EvaluationSummary {
   closeDate: string | null;
   /** Board evaluations only, from scoring onwards. */
   reportStage: ReportStage | null;
+  subjectCommitteeId: string | null;
+  /** The committee name, or the subject director (peer or Chairman evaluations). */
+  subjectName: string | null;
 }
 
 export type ReportStage =
@@ -242,6 +245,7 @@ export interface CreateEvaluationPayload {
   boardId: string;
   evaluationType: EvaluationType;
   subjectDirectorId?: string;
+  subjectCommitteeId?: string;
   year: number;
 }
 
@@ -290,9 +294,16 @@ export interface MyEvaluationSummary {
   myStatus: RespondentStatus;
   totalQuestions: number;
   answeredQuestions: number;
+  subjectName: string | null;
 }
 
-export type ScoreScopeType = "DIMENSION" | "BOARD_OVERALL" | "BGEI_CATEGORY" | "BGEI_OVERALL" | "DIRECTOR_OVERALL";
+export type ScoreScopeType =
+  | "DIMENSION"
+  | "BOARD_OVERALL"
+  | "BGEI_CATEGORY"
+  | "BGEI_OVERALL"
+  | "DIRECTOR_OVERALL"
+  | "OVERALL";
 
 export interface DimensionSummary {
   id: string;

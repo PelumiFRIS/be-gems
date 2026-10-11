@@ -5,6 +5,7 @@ import com.fris.begems.director.Director;
 import com.fris.begems.director.DirectorRepository;
 import com.fris.begems.evaluation.Evaluation;
 import com.fris.begems.evaluation.EvaluationRepository;
+import com.fris.begems.evaluation.EvaluationSubjects;
 import com.fris.begems.evaluation.EvaluationRespondent;
 import com.fris.begems.evaluation.EvaluationRespondentRepository;
 import com.fris.begems.evaluation.EvaluationStatus;
@@ -35,11 +36,13 @@ public class ResponseService {
     private final ResponseRepository responseRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final EvaluationSubjects subjects;
 
     public ResponseService(DirectorRepository directorRepository,
             EvaluationRespondentRepository respondentRepository, EvaluationRepository evaluationRepository,
             QuestionRepository questionRepository, ResponseRepository responseRepository,
-            UserRepository userRepository, NotificationService notificationService) {
+            UserRepository userRepository, NotificationService notificationService, EvaluationSubjects subjects) {
+        this.subjects = subjects;
         this.directorRepository = directorRepository;
         this.respondentRepository = respondentRepository;
         this.evaluationRepository = evaluationRepository;
@@ -59,12 +62,10 @@ public class ResponseService {
                             .findByFrameworkIdAndEvaluationTypeOrderByDisplayOrder(
                                     evaluation.getFrameworkId(), evaluation.getEvaluationType());
                     int answered = responseRepository.findByEvaluationRespondentId(respondent.getId()).size();
-                    String subjectName = evaluation.getSubjectDirectorId() == null ? null
-                            : directorRepository.findById(evaluation.getSubjectDirectorId())
-                                    .map(Director::getName).orElse(null);
-                    return new MyEvaluationSummary(evaluation.getId(), evaluation.getEvaluationType(), subjectName,
-                            evaluation.getYear(), evaluation.getStatus(), respondent.getStatus(), questions.size(),
-                            answered);
+                    String subjectName = subjects.nameOf(evaluation);
+                    return new MyEvaluationSummary(evaluation.getId(), evaluation.getEvaluationType(),
+                            evaluation.getSubjectDirectorId() == null ? null : subjectName, evaluation.getYear(),
+                            evaluation.getStatus(), respondent.getStatus(), questions.size(), answered, subjectName);
                 })
                 .toList();
     }
@@ -119,8 +120,7 @@ public class ResponseService {
         respondentRepository.save(respondent);
 
         Evaluation evaluation = requireEvaluation(evaluationId);
-        String subjectName = evaluation.getSubjectDirectorId() == null ? null
-                : directorRepository.findById(evaluation.getSubjectDirectorId()).map(Director::getName).orElse(null);
+        String subjectName = subjects.nameOf(evaluation);
         userRepository.findById(principal.getUserId())
                 .ifPresent(user -> notificationService.notifySubmissionConfirmed(evaluation, subjectName, user));
 

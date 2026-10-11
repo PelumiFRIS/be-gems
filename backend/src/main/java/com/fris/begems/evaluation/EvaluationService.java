@@ -5,7 +5,10 @@ import com.fris.begems.audit.AuditEntityType;
 import com.fris.begems.audit.AuditLogService;
 import com.fris.begems.board.BoardRepository;
 import com.fris.begems.common.ApiException;
+import com.fris.begems.committee.Committee;
+import com.fris.begems.committee.CommitteeRepository;
 import com.fris.begems.director.Director;
+import com.fris.begems.director.DirectorClassification;
 import com.fris.begems.director.DirectorRepository;
 import com.fris.begems.evaluation.dto.AddRespondentRequest;
 import com.fris.begems.evaluation.dto.CreateEvaluationRequest;
@@ -42,11 +45,16 @@ public class EvaluationService {
     private final FrameworkRepository frameworkRepository;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
+    private final CommitteeRepository committeeRepository;
+    private final EvaluationSubjects subjects;
 
     public EvaluationService(EvaluationRepository evaluationRepository,
             EvaluationRespondentRepository respondentRepository, BoardRepository boardRepository,
             DirectorRepository directorRepository, FrameworkRepository frameworkRepository,
-            AuditLogService auditLogService, NotificationService notificationService) {
+            AuditLogService auditLogService, NotificationService notificationService,
+            CommitteeRepository committeeRepository, EvaluationSubjects subjects) {
+        this.committeeRepository = committeeRepository;
+        this.subjects = subjects;
         this.evaluationRepository = evaluationRepository;
         this.respondentRepository = respondentRepository;
         this.boardRepository = boardRepository;
@@ -58,12 +66,8 @@ public class EvaluationService {
 
     public List<EvaluationSummary> listForBoard(AppUserPrincipal principal, UUID boardId) {
         requireBoardInOrganization(principal, boardId);
-        List<Evaluation> evaluations = evaluationRepository.findByBoardId(boardId);
-        Map<UUID, String> directorNamesById = directorNamesByIdFor(evaluations.stream()
-                .map(Evaluation::getSubjectDirectorId));
-        return evaluations.stream()
-                .map(evaluation -> EvaluationSummary.from(evaluation,
-                        directorNamesById.get(evaluation.getSubjectDirectorId())))
+        return evaluationRepository.findByBoardId(boardId).stream()
+                .map(evaluation -> EvaluationSummary.from(evaluation, subjects.nameOf(evaluation)))
                 .toList();
     }
 
@@ -71,16 +75,13 @@ public class EvaluationService {
         Evaluation evaluation = requireEvaluationInOrganization(principal, evaluationId);
         List<EvaluationRespondent> evaluationRespondents = respondentRepository.findByEvaluationId(evaluationId);
 
-        Map<UUID, String> directorNamesById = directorNamesByIdFor(Stream.concat(
-                evaluationRespondents.stream().map(EvaluationRespondent::getDirectorId),
-                Stream.of(evaluation.getSubjectDirectorId())));
+        Map<UUID, String> directorNamesById = directorNamesByIdFor(
+                evaluationRespondents.stream().map(EvaluationRespondent::getDirectorId));
 
         List<RespondentSummary> respondents = evaluationRespondents.stream()
                 .map(r -> RespondentSummary.from(r, directorNamesById.get(r.getDirectorId())))
                 .toList();
-        return new EvaluationDetail(
-                EvaluationSummary.from(evaluation, directorNamesById.get(evaluation.getSubjectDirectorId())),
-                respondents);
+        return new EvaluationDetail(EvaluationSummary.from(evaluation, subjects.nameOf(evaluation)), respondents);
     }
 
     private Map<UUID, String> directorNamesByIdFor(Stream<UUID> directorIds) {
@@ -93,28 +94,57 @@ public class EvaluationService {
     public EvaluationSummary create(AppUserPrincipal principal, CreateEvaluationRequest request) {
         requireBoardInOrganization(principal, request.boardId());
 
-        if (request.evaluationType() == EvaluationType.DIRECTOR_PEER && request.subjectDirectorId() == null) {
-            throw ApiException.badRequest("A Director Peer-to-Peer evaluation needs a subject director");
+        EvaluationType type = request.evaluationType();
+        if (type != EvaluationType.DIRECTOR_PEER && request.subjectDirectorId() != null) {
+            throw ApiException.badRequest("Only a Director Peer-to-Peer evaluation takes a subject director");
         }
-        if (request.evaluationType() == EvaluationType.BOARD && request.subjectDirectorId() != null) {
-            throw ApiException.badRequest("A Board evaluation doesn't take a subject director");
+        if (type != EvaluationType.COMMITTEE && request.subjectCommitteeId() != null) {
+            throw ApiException.badRequest("Only a Committee evaluation takes a committee");
         }
-        if (request.subjectDirectorId() != null) {
-            requireDirectorOnBoard(principal, request.subjectDirectorId(), request.boardId());
+
+        UUID subjectDirectorId = request.subjectDirectorId();
+        UUID subjectCommitteeId = null;
+        switch (type) {
+            case DIRECTOR_PEER -> {
+                if (subjectDirectorId == null) {
+                    throw ApiException.badRequest("A Director Peer-to-Peer evaluation needs a subject director");
+                }
+                requireDirectorOnBoard(principal, subjectDirectorId, request.boardId());
+            }
+            case COMMITTEE -> {
+                if (request.subjectCommitteeId() == null) {
+                    throw ApiException.badRequest("A Committee evaluation needs a committee");
+                }
+                Committee committee = committeeRepository
+                        .findByIdAndOrganizationId(request.subjectCommitteeId(), principal.getOrganizationId())
+                        .orElseThrow(() -> ApiException.notFound("Committee not found"));
+                if (!committee.getBoardId().equals(request.boardId())) {
+                    throw ApiException.badRequest("That committee is not on this board");
+                }
+                subjectCommitteeId = committee.getId();
+            }
+            case CHAIRMAN -> subjectDirectorId = directorRepository.findByBoardId(request.boardId()).stream()
+                    .filter(d -> d.getClassification() == DirectorClassification.CHAIRMAN)
+                    .map(Director::getId)
+                    .findFirst()
+                    .orElseThrow(() -> ApiException.badRequest(
+                            "Mark a director as Chairman in Board Setup before creating a Chairman evaluation"));
+            case BOARD -> { }
         }
 
         Framework framework = frameworkRepository.findByCodeAndActiveTrue(ACTIVE_FRAMEWORK_CODE)
                 .orElseThrow(() -> ApiException.notFound("No active governance framework is configured"));
 
         Evaluation evaluation = Evaluation.create(principal.getOrganizationId(), request.boardId(),
-                framework.getId(), request.evaluationType(), request.subjectDirectorId(), request.year());
+                framework.getId(), type, subjectDirectorId, request.year());
+        evaluation.setSubjectCommitteeId(subjectCommitteeId);
         evaluationRepository.save(evaluation);
 
         auditLogService.record(principal, AuditAction.EVALUATION_CREATED, AuditEntityType.EVALUATION,
                 evaluation.getId(),
-                "Created a " + request.evaluationType() + " evaluation for " + request.year());
+                "Created a " + type + " evaluation for " + request.year());
 
-        return EvaluationSummary.from(evaluation, subjectDirectorName(evaluation));
+        return EvaluationSummary.from(evaluation, subjects.nameOf(evaluation));
     }
 
     @Transactional
@@ -153,7 +183,7 @@ public class EvaluationService {
         auditLogService.record(principal, AuditAction.EVALUATION_LAUNCHED, AuditEntityType.EVALUATION,
                 evaluation.getId(), "Launched the evaluation to " + respondents.size() + " respondent(s)");
 
-        String subjectName = subjectDirectorName(evaluation);
+        String subjectName = subjects.nameOf(evaluation);
         notificationService.notifyEvaluationLaunched(evaluation, subjectName,
                 notificationService.respondentUsers(respondents));
 
@@ -174,7 +204,7 @@ public class EvaluationService {
             throw ApiException.conflict("Every respondent has already submitted");
         }
         List<User> recipients = notificationService.respondentUsers(outstanding);
-        notificationService.notifyEvaluationReminder(evaluation, subjectDirectorName(evaluation), recipients);
+        notificationService.notifyEvaluationReminder(evaluation, subjects.nameOf(evaluation), recipients);
 
         auditLogService.record(principal, AuditAction.EVALUATION_REMINDER_SENT, AuditEntityType.EVALUATION,
                 evaluation.getId(), "Sent a reminder to " + recipients.size() + " respondent(s)");
@@ -205,7 +235,7 @@ public class EvaluationService {
         auditLogService.record(principal, AuditAction.EVALUATION_CLOSED, AuditEntityType.EVALUATION,
                 evaluation.getId(), "Closed the evaluation");
 
-        return EvaluationSummary.from(evaluation, subjectDirectorName(evaluation));
+        return EvaluationSummary.from(evaluation, subjects.nameOf(evaluation));
     }
 
     Evaluation requireEvaluationInOrganization(AppUserPrincipal principal, UUID evaluationId) {
@@ -224,16 +254,5 @@ public class EvaluationService {
         if (!director.getBoardId().equals(boardId)) {
             throw ApiException.badRequest("That director is not on this board");
         }
-    }
-
-    private String subjectDirectorName(Evaluation evaluation) {
-        if (evaluation.getSubjectDirectorId() == null) {
-            return null;
-        }
-        return directorName(evaluation.getSubjectDirectorId());
-    }
-
-    private String directorName(UUID directorId) {
-        return directorRepository.findById(directorId).map(Director::getName).orElse(null);
     }
 }

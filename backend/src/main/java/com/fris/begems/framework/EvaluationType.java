@@ -1,7 +1,11 @@
 package com.fris.begems.framework;
 
-/** Which of the memo's evaluation types a question belongs to (more types are Phase 2). */
+/** Which questionnaire a question belongs to, and what an evaluation assesses. */
 public enum EvaluationType {
     BOARD,
-    DIRECTOR_PEER
+    DIRECTOR_PEER,
+    /** One board committee, assessed by its members. */
+    COMMITTEE,
+    /** The board's Chairman, assessed by the directors. */
+    CHAIRMAN
 }

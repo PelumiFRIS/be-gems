@@ -7,6 +7,7 @@ import com.fris.begems.framework.EvaluationType;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/** {@code subjectName} is the director or committee under review, whichever the evaluation has. */
 public record EvaluationSummary(
         UUID id,
         UUID boardId,
@@ -17,19 +18,23 @@ public record EvaluationSummary(
         EvaluationStatus status,
         LocalDate startDate,
         LocalDate closeDate,
-        ReportStage reportStage) {
+        ReportStage reportStage,
+        UUID subjectCommitteeId,
+        String subjectName) {
 
-    public static EvaluationSummary from(Evaluation evaluation, String subjectDirectorName) {
+    public static EvaluationSummary from(Evaluation evaluation, String subjectName) {
         return new EvaluationSummary(
                 evaluation.getId(),
                 evaluation.getBoardId(),
                 evaluation.getEvaluationType(),
                 evaluation.getSubjectDirectorId(),
-                subjectDirectorName,
+                evaluation.getSubjectDirectorId() == null ? null : subjectName,
                 evaluation.getYear(),
                 evaluation.getStatus(),
                 evaluation.getStartDate(),
                 evaluation.getCloseDate(),
-                evaluation.getReportStage());
+                evaluation.getReportStage(),
+                evaluation.getSubjectCommitteeId(),
+                subjectName);
     }
 }

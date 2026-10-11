@@ -21,6 +21,7 @@ import { ReportNarrativesPanel } from "../components/ReportNarrativesPanel";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { canManageBoard } from "../constants/directors";
+import { evaluationTitle } from "../constants/evaluations";
 import { canManageEvaluations, isStaff } from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
 
@@ -137,18 +138,25 @@ export function EvaluationResultsPage() {
   const bgeiCategories = scores.filter((s) => s.scopeType === "BGEI_CATEGORY");
   const bgeiOverall = scores.find((s) => s.scopeType === "BGEI_OVERALL");
 
-  const isIndividual = detail?.evaluation.evaluationType === "DIRECTOR_PEER";
+  const subjectOverall = scores.find((s) => s.scopeType === "OVERALL");
+  const evaluationType = detail?.evaluation.evaluationType;
+  const isConfidential = evaluationType === "DIRECTOR_PEER" || evaluationType === "CHAIRMAN";
   const canOpenReport =
     scores.length > 0 &&
-    (canManageEvaluations(user) || (user?.role === "ORG_ADMIN" && !isIndividual));
+    (canManageEvaluations(user) || (user?.role === "ORG_ADMIN" && !isConfidential));
   const reportStage = approval?.stage ?? detail?.evaluation.reportStage ?? null;
-  const reportLabel = isIndividual
-    ? "Open confidential director report"
-    : reportStage === "FINAL"
-      ? "Open final board report"
-      : reportStage
-        ? "Open draft board report"
-        : "Open board evaluation report";
+  const reportLabel =
+    evaluationType === "DIRECTOR_PEER"
+      ? "Open confidential director report"
+      : evaluationType === "CHAIRMAN"
+        ? "Open confidential Chairman report"
+        : evaluationType === "COMMITTEE"
+          ? "Open committee evaluation report"
+          : reportStage === "FINAL"
+            ? "Open final board report"
+            : reportStage
+              ? "Open draft board report"
+              : "Open board evaluation report";
 
   return (
     <div className="app-shell">
@@ -171,9 +179,7 @@ export function EvaluationResultsPage() {
           <>
             <section className="dashboard-section">
               <h2>
-                {detail.evaluation.evaluationType === "BOARD"
-                  ? "Board Evaluation"
-                  : `Peer Evaluation of ${detail.evaluation.subjectDirectorName ?? "?"}`}{" "}
+                {evaluationTitle(detail.evaluation.evaluationType, detail.evaluation.subjectName)}{" "}
                 &mdash; {detail.evaluation.year}
               </h2>
               <p className="table-hint">Status: {detail.evaluation.status}</p>
@@ -235,6 +241,16 @@ export function EvaluationResultsPage() {
                 <h2>Overall Director Score</h2>
                 <p>
                   <strong>{directorOverall.rawScore} / 5.00</strong>
+                </p>
+              </section>
+            )}
+
+            {subjectOverall && (
+              <section className="dashboard-section">
+                <h2>{evaluationType === "CHAIRMAN" ? "Overall Chairman Score" : "Overall Committee Score"}</h2>
+                <p>
+                  <strong>{subjectOverall.rawScore} / 5.00</strong>
+                  {subjectOverall.maturityLabel && <> &mdash; {subjectOverall.maturityLabel}</>}
                 </p>
               </section>
             )}

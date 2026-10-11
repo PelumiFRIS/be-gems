@@ -12,6 +12,7 @@ import {
 import type { ConfidentialityMode, DirectorSummary, EvaluationDetail } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
+import { evaluationTitle } from "../constants/evaluations";
 import { canManageEvaluations } from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
 
@@ -131,9 +132,7 @@ export function EvaluationSetupPage() {
           <>
             <section className="dashboard-section">
               <h2>
-                {detail.evaluation.evaluationType === "BOARD"
-                  ? "Board Evaluation"
-                  : `Peer Evaluation of ${detail.evaluation.subjectDirectorName ?? "?"}`}{" "}
+                {evaluationTitle(detail.evaluation.evaluationType, detail.evaluation.subjectName)}{" "}
                 &mdash; {detail.evaluation.year}
               </h2>
               <p className="table-hint">Status: {detail.evaluation.status}</p>

@@ -54,6 +54,7 @@ record ReportContext(
         List<Recommendation> recommendations,
         List<CorrectiveAction> actions,
         List<BigDecimal> peerDirectorScores,
+        List<SubjectResult> subjectResults,
         SkillsMatrix skills,
         Benchmarks benchmarks,
         List<ReportApprovalEvent> approvalHistory,

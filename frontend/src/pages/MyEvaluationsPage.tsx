@@ -5,6 +5,7 @@ import { listMyEvaluations } from "../api/responses";
 import type { MyEvaluationSummary } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
+import { evaluationTitle } from "../constants/evaluations";
 
 export function MyEvaluationsPage() {
   const [evaluations, setEvaluations] = useState<MyEvaluationSummary[]>([]);
@@ -37,16 +38,12 @@ export function MyEvaluationsPage() {
                 <li key={evaluation.evaluationId}>
                   {evaluation.myStatus === "SUBMITTED" ? (
                     <span>
-                      {evaluation.evaluationType === "BOARD"
-                        ? "Board Evaluation"
-                        : `Peer Evaluation of ${evaluation.subjectDirectorName ?? "?"}`}{" "}
+                      {evaluationTitle(evaluation.evaluationType, evaluation.subjectName)}{" "}
                       &mdash; {evaluation.year}
                     </span>
                   ) : (
                     <Link to={`/my-evaluations/${evaluation.evaluationId}`}>
-                      {evaluation.evaluationType === "BOARD"
-                        ? "Board Evaluation"
-                        : `Peer Evaluation of ${evaluation.subjectDirectorName ?? "?"}`}{" "}
+                      {evaluationTitle(evaluation.evaluationType, evaluation.subjectName)}{" "}
                       &mdash; {evaluation.year}
                     </Link>
                   )}

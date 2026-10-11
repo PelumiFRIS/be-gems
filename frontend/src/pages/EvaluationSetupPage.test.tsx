@@ -37,6 +37,8 @@ function launchedEvaluation(statuses: RespondentStatus[]): EvaluationDetail {
       evaluationType: "BOARD",
       subjectDirectorId: null,
       subjectDirectorName: null,
+      subjectCommitteeId: null,
+      subjectName: null,
       year: 2026,
       status: "LAUNCHED",
       startDate: "2026-10-01",

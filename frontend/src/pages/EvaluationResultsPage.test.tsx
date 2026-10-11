@@ -221,6 +221,8 @@ function boardEvaluationDetail(status: EvaluationDetail["evaluation"]["status"])
       evaluationType: "BOARD",
       subjectDirectorId: null,
       subjectDirectorName: null,
+      subjectCommitteeId: null,
+      subjectName: null,
       year: 2026,
       status,
       startDate: "2026-01-01",
@@ -239,6 +241,8 @@ function peerEvaluationDetail(): EvaluationDetail {
       evaluationType: "DIRECTOR_PEER",
       subjectDirectorId: "director-1",
       subjectDirectorName: "Ada Lovelace",
+      subjectCommitteeId: null,
+      subjectName: "Ada Lovelace",
       year: 2026,
       status: "SCORED",
       startDate: "2026-01-01",
@@ -248,6 +252,41 @@ function peerEvaluationDetail(): EvaluationDetail {
     respondents: [],
   };
 }
+
+function subjectEvaluationDetail(type: "COMMITTEE" | "CHAIRMAN", subjectName: string): EvaluationDetail {
+  return {
+    evaluation: {
+      id: EVAL_ID,
+      boardId: "board-1",
+      evaluationType: type,
+      subjectDirectorId: type === "CHAIRMAN" ? "director-9" : null,
+      subjectDirectorName: type === "CHAIRMAN" ? subjectName : null,
+      subjectCommitteeId: type === "COMMITTEE" ? "committee-1" : null,
+      subjectName,
+      year: 2026,
+      status: "SCORED",
+      startDate: "2026-01-01",
+      closeDate: "2026-06-01",
+      reportStage: null,
+    },
+    respondents: [],
+  };
+}
+
+const subjectScores: ScoreRowSummary[] = [
+  { ...peerScores[0], dimensionName: "Board Leadership" },
+  {
+    scopeType: "OVERALL",
+    dimensionId: null,
+    dimensionName: null,
+    bgeiCategory: null,
+    rawScore: 4.1,
+    weightedScore: null,
+    maturityLevel: 4,
+    maturityLabel: "Managed",
+    bgeiBandLabel: null,
+  },
+];
 
 function renderPage() {
   return render(
@@ -593,6 +632,48 @@ describe("EvaluationResultsPage", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: "Open confidential director report" })).toBeInTheDocument();
+  });
+
+  it("shows the Chairman's overall score and keeps the Chairman report from an Organisation Administrator", async () => {
+    mockedUseAuth.mockReturnValue({
+      user: { ...user, role: "ORG_ADMIN" },
+      loading: false,
+    } as unknown as ReturnType<typeof useAuth>);
+    mockedGetEvaluation.mockResolvedValue(subjectEvaluationDetail("CHAIRMAN", "Chidi Okafor"));
+    mockedGetScores.mockResolvedValue(subjectScores);
+
+    renderPage();
+
+    expect(await screen.findByText(/Chairman Evaluation \(Chidi Okafor\)/)).toBeInTheDocument();
+    expect(screen.getByText("Overall Chairman Score")).toBeInTheDocument();
+    expect(screen.getByText("4.1 / 5.00")).toBeInTheDocument();
+    expect(screen.getByText(/Managed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /report/i })).not.toBeInTheDocument();
+  });
+
+  it("offers the confidential Chairman report to a Company Secretary", async () => {
+    mockedGetEvaluation.mockResolvedValue(subjectEvaluationDetail("CHAIRMAN", "Chidi Okafor"));
+    mockedGetScores.mockResolvedValue(subjectScores);
+
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Open confidential Chairman report" })).toBeInTheDocument();
+  });
+
+  it("offers the committee report to an Organisation Administrator", async () => {
+    mockedUseAuth.mockReturnValue({
+      user: { ...user, role: "ORG_ADMIN" },
+      loading: false,
+    } as unknown as ReturnType<typeof useAuth>);
+    mockedGetEvaluation.mockResolvedValue(subjectEvaluationDetail("COMMITTEE", "Audit Committee"));
+    mockedGetScores.mockResolvedValue(subjectScores);
+
+    renderPage();
+
+    expect(await screen.findByText(/Committee Evaluation: Audit Committee/)).toBeInTheDocument();
+    expect(screen.getByText("Overall Committee Score")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open committee evaluation report" })).toBeInTheDocument();
+    expect(screen.queryByText("Report approval")).not.toBeInTheDocument();
   });
 
   it("offers the confidential director report to a Company Secretary", async () => {

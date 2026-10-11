@@ -38,8 +38,12 @@ public class Evaluation {
     @Column(name = "evaluation_type", nullable = false)
     private EvaluationType evaluationType;
 
+    /** The director under review: the subject of a peer evaluation, or the Chairman. */
     @Column(name = "subject_director_id")
     private UUID subjectDirectorId;
+
+    @Column(name = "subject_committee_id")
+    private UUID subjectCommitteeId;
 
     @Column(nullable = false)
     private int year;

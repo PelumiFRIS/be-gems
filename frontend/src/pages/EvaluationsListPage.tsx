@@ -2,11 +2,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { listBoards } from "../api/boards";
 import { extractErrorMessage } from "../api/client";
+import { listCommittees } from "../api/committees";
 import { listDirectors } from "../api/directors";
 import { createEvaluation, listEvaluations } from "../api/evaluations";
-import type { BoardSummary, DirectorSummary, EvaluationSummary, EvaluationType } from "../api/types";
+import type {
+  BoardSummary,
+  CommitteeSummary,
+  DirectorSummary,
+  EvaluationSummary,
+  EvaluationType,
+} from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
+import { EVALUATION_TYPE_LABELS, evaluationTitle } from "../constants/evaluations";
 import { REPORT_STAGE_LABELS } from "../constants/reports";
 import { canManageEvaluations } from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
@@ -22,6 +30,9 @@ export function EvaluationsListPage() {
 
   const [evaluationType, setEvaluationType] = useState<EvaluationType>("BOARD");
   const [subjectDirectorId, setSubjectDirectorId] = useState("");
+  const [subjectCommitteeId, setSubjectCommitteeId] = useState("");
+  const [committees, setCommittees] = useState<CommitteeSummary[]>([]);
+  const chairman = directors.find((d) => d.classification === "CHAIRMAN");
   const [year, setYear] = useState(new Date().getFullYear());
   const [creating, setCreating] = useState(false);
 
@@ -33,11 +44,13 @@ export function EvaluationsListPage() {
           return;
         }
         setBoard(boards[0]);
-        const [directorList, evaluationList] = await Promise.all([
+        const [directorList, evaluationList, committeeList] = await Promise.all([
           listDirectors(boards[0].id),
           listEvaluations(boards[0].id),
+          listCommittees(boards[0].id),
         ]);
         setDirectors(directorList);
+        setCommittees(committeeList);
         setEvaluations(evaluationList);
       })
       .catch((err) => setError(extractErrorMessage(err)))
@@ -54,10 +67,12 @@ export function EvaluationsListPage() {
         boardId: board.id,
         evaluationType,
         subjectDirectorId: evaluationType === "DIRECTOR_PEER" ? subjectDirectorId : undefined,
+        subjectCommitteeId: evaluationType === "COMMITTEE" ? subjectCommitteeId : undefined,
         year,
       });
       setEvaluations((prev) => [created, ...prev]);
       setSubjectDirectorId("");
+      setSubjectCommitteeId("");
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -86,9 +101,7 @@ export function EvaluationsListPage() {
                 {evaluations.map((evaluation) => (
                   <li key={evaluation.id}>
                     <Link to={`/evaluations/${evaluation.id}`}>
-                      {evaluation.evaluationType === "BOARD"
-                        ? "Board Evaluation"
-                        : `Peer Evaluation of ${evaluation.subjectDirectorName ?? "?"}`}{" "}
+                      {evaluationTitle(evaluation.evaluationType, evaluation.subjectName)}{" "}
                       &mdash; {evaluation.year}
                     </Link>
                     <span className="table-hint">
@@ -123,10 +136,35 @@ export function EvaluationsListPage() {
                 <label>
                   Type
                   <select value={evaluationType} onChange={(e) => setEvaluationType(e.target.value as EvaluationType)}>
-                    <option value="BOARD">Board</option>
-                    <option value="DIRECTOR_PEER">Director Peer-to-Peer</option>
+                    {(Object.keys(EVALUATION_TYPE_LABELS) as EvaluationType[]).map((type) => (
+                      <option key={type} value={type}>
+                        {EVALUATION_TYPE_LABELS[type]}
+                      </option>
+                    ))}
                   </select>
                 </label>
+                {evaluationType === "COMMITTEE" && (
+                  <label>
+                    Committee
+                    <select value={subjectCommitteeId} onChange={(e) => setSubjectCommitteeId(e.target.value)} required>
+                      <option value="" disabled>
+                        {committees.length === 0 ? "No committees set up yet" : "Choose a committee..."}
+                      </option>
+                      {committees.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {evaluationType === "CHAIRMAN" && (
+                  <p className="table-hint">
+                    {chairman
+                      ? `Directors will evaluate ${chairman.name} as Chairman.`
+                      : "Mark a director as Chairman in Board Setup first."}
+                  </p>
+                )}
                 {evaluationType === "DIRECTOR_PEER" && (
                   <label>
                     Subject director

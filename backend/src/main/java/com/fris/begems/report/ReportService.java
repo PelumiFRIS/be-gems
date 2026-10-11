@@ -25,6 +25,7 @@ import com.fris.begems.evaluation.EvaluationRepository;
 import com.fris.begems.evaluation.EvaluationRespondent;
 import com.fris.begems.evaluation.EvaluationRespondentRepository;
 import com.fris.begems.evaluation.EvaluationStatus;
+import com.fris.begems.evaluation.EvaluationSubjects;
 import com.fris.begems.finding.Finding;
 import com.fris.begems.finding.FindingRepository;
 import com.fris.begems.framework.Dimension;
@@ -95,6 +96,8 @@ public class ReportService {
     private final FinalReportRepository finalReportRepository;
     private final BoardReportAccess boardReportAccess;
     private final ReportNarrativeRepository narrativeRepository;
+    private final SubjectReportWriter subjectReportWriter;
+    private final EvaluationSubjects subjects;
 
     public ReportService(EvaluationRepository evaluationRepository,
             EvaluationRespondentRepository respondentRepository, ResponseRepository responseRepository,
@@ -109,8 +112,11 @@ public class ReportService {
             DirectorReportWriter directorReportWriter, AuditLogService auditLogService, SkillService skillService,
             BenchmarkService benchmarkService, ReportApprovalEventRepository approvalEventRepository,
             FinalReportRepository finalReportRepository, BoardReportAccess boardReportAccess,
-            ReportNarrativeRepository narrativeRepository) {
+            ReportNarrativeRepository narrativeRepository, SubjectReportWriter subjectReportWriter,
+            EvaluationSubjects subjects) {
         this.narrativeRepository = narrativeRepository;
+        this.subjectReportWriter = subjectReportWriter;
+        this.subjects = subjects;
         this.skillService = skillService;
         this.benchmarkService = benchmarkService;
         this.approvalEventRepository = approvalEventRepository;
@@ -146,13 +152,32 @@ public class ReportService {
         Evaluation evaluation = evaluationRepository
                 .findByIdAndOrganizationId(evaluationId, principal.getOrganizationId())
                 .orElseThrow(() -> ApiException.notFound("Evaluation not found"));
-        boolean individual = evaluation.getEvaluationType() == EvaluationType.DIRECTOR_PEER;
-        if (individual && !principal.actsAs(Role.COMPANY_SECRETARY) && !principal.actsAs(Role.EVALUATOR)) {
-            throw ApiException.forbidden(
-                    "Individual director reports are restricted to the Company Secretary and Evaluators");
-        }
-        if (!individual && !boardReportAccess.canView(principal, evaluation)) {
-            throw ApiException.forbidden("The Board Evaluation Report is shared with directors once it is approved");
+        EvaluationType type = evaluation.getEvaluationType();
+        boolean secretaryOrEvaluator = principal.actsAs(Role.COMPANY_SECRETARY) || principal.actsAs(Role.EVALUATOR);
+        switch (type) {
+            case DIRECTOR_PEER -> {
+                if (!secretaryOrEvaluator) {
+                    throw ApiException.forbidden(
+                            "Individual director reports are restricted to the Company Secretary and Evaluators");
+                }
+            }
+            case CHAIRMAN -> {
+                if (!secretaryOrEvaluator) {
+                    throw ApiException.forbidden(
+                            "The Chairman evaluation report is restricted to the Company Secretary and Evaluators");
+                }
+            }
+            case COMMITTEE -> {
+                if (!BoardReportAccess.isStaff(principal)) {
+                    throw ApiException.forbidden("Committee evaluation reports are not shared with directors");
+                }
+            }
+            case BOARD -> {
+                if (!boardReportAccess.canView(principal, evaluation)) {
+                    throw ApiException.forbidden(
+                            "The Board Evaluation Report is shared with directors once it is approved");
+                }
+            }
         }
         if (evaluation.getStatus() != EvaluationStatus.SCORED) {
             throw ApiException.conflict("The report is available once scores have been calculated");
@@ -170,7 +195,14 @@ public class ReportService {
         byte[] html;
         String fileName;
         String summary;
-        if (individual) {
+        if (type == EvaluationType.COMMITTEE || type == EvaluationType.CHAIRMAN) {
+            String subjectName = Objects.requireNonNullElse(subjects.nameOf(evaluation),
+                    type == EvaluationType.COMMITTEE ? "Committee" : "Chairman");
+            String kind = type == EvaluationType.COMMITTEE ? "Committee" : "Chairman";
+            html = subjectReportWriter.write(ctx, subjectName);
+            fileName = subjectName + " - " + kind + " Evaluation Report " + evaluation.getYear() + ".html";
+            summary = "Generated " + kind.toLowerCase() + " evaluation report for " + subjectName;
+        } else if (type == EvaluationType.DIRECTOR_PEER) {
             String directorName = ctx.directors().stream()
                     .filter(d -> d.getId().equals(evaluation.getSubjectDirectorId()))
                     .map(Director::getName).findFirst().orElse("Director");
@@ -268,6 +300,7 @@ public class ReportService {
                 recommendations,
                 actions,
                 evaluation.getEvaluationType() == EvaluationType.BOARD ? peerDirectorScores(evaluation) : List.of(),
+                evaluation.getEvaluationType() == EvaluationType.BOARD ? subjectResults(evaluation) : List.of(),
                 skillService.matrixFor(board.getId()),
                 benchmarkService.benchmarksFor(organization.getId()),
                 approvalEventRepository.findByEvaluationIdOrderByCreatedAtAsc(evaluation.getId()),
@@ -289,6 +322,27 @@ public class ReportService {
                         .map(EvaluationScore::getRawScore)
                         .findFirst().orElse(null))
                 .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private List<SubjectResult> subjectResults(Evaluation boardEvaluation) {
+        List<com.fris.begems.scoring.MaturityLevel> levels = maturityLevelRepository.findAll();
+        return evaluationRepository.findByBoardId(boardEvaluation.getBoardId()).stream()
+                .filter(e -> (e.getEvaluationType() == EvaluationType.COMMITTEE
+                                || e.getEvaluationType() == EvaluationType.CHAIRMAN)
+                        && e.getYear() == boardEvaluation.getYear()
+                        && e.getStatus() == EvaluationStatus.SCORED)
+                .flatMap(e -> evaluationScoreRepository.findByEvaluationId(e.getId()).stream()
+                        .filter(s -> s.getScopeType() == ScoreScopeType.OVERALL)
+                        .findFirst()
+                        .map(s -> new SubjectResult(e.getEvaluationType(), subjects.nameOf(e), s.getRawScore(),
+                                levels.stream().filter(m -> s.getMaturityLevel() != null
+                                                && m.getLevel() == s.getMaturityLevel())
+                                        .findFirst().map(m -> "Level " + m.getLevel() + " – " + m.getLabel())
+                                        .orElse(null)))
+                        .stream())
+                .sorted(Comparator.comparing(SubjectResult::type)
+                        .thenComparing(r -> r.subjectName() == null ? "" : r.subjectName()))
                 .toList();
     }
 }

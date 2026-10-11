@@ -26,6 +26,7 @@ import com.fris.begems.evaluation.RespondentStatus;
 import com.fris.begems.finding.Finding;
 import com.fris.begems.finding.FindingSeverity;
 import com.fris.begems.framework.Dimension;
+import com.fris.begems.framework.EvaluationType;
 import com.fris.begems.framework.Question;
 import com.fris.begems.recommendation.Recommendation;
 import com.fris.begems.report.ReportHtmlBuilder.Column;
@@ -473,8 +474,22 @@ class BoardReportWriter {
             html.table(List.of(Column.text("Committee"), Column.text("Chair"), Column.number("Members"),
                     Column.text("Meeting frequency")), rows);
         }
-        html.note("Committee results are drawn from the Board questionnaire; separate committee-level "
-                + "questionnaires were not part of this evaluation cycle.");
+        List<SubjectResult> committeeEvaluations = ctx.subjectResults().stream()
+                .filter(r -> r.type() == EvaluationType.COMMITTEE).toList();
+        if (committeeEvaluations.isEmpty()) {
+            html.note("Committee results are drawn from the Board questionnaire; separate committee-level "
+                    + "questionnaires were not part of this evaluation cycle.");
+            return;
+        }
+        html.subheading("Committee evaluations");
+        html.paragraph(plural(committeeEvaluations.size(), "committee was", "committees were")
+                + " also evaluated through a dedicated committee questionnaire in " + ctx.evaluation().getYear()
+                + ".");
+        html.table(List.of(Column.text("Committee"), Column.number("Overall score"), Column.text("Maturity")),
+                committeeEvaluations.stream()
+                        .map(r -> List.of(nullToEmpty(r.subjectName()), outOfFive(r.overall()),
+                                nullToEmpty(r.maturityLabel())))
+                        .toList());
     }
 
     private void chairmanEvaluation(ReportHtmlBuilder html, ReportContext ctx, Results results) {
@@ -483,8 +498,15 @@ class BoardReportWriter {
                 .ifPresent(chairman -> html.paragraph("The Board was chaired by " + chairman.getName()
                         + " during the period under review."));
         dimensionNarrative(html, ctx, results, "BOARD_LEADERSHIP", "board leadership");
-        html.note("The Chairman's effectiveness is assessed through the Board Leadership statements of the Board "
-                + "questionnaire.");
+        ctx.subjectResults().stream().filter(r -> r.type() == EvaluationType.CHAIRMAN).findFirst().ifPresentOrElse(
+                r -> {
+                    html.paragraph("A dedicated Chairman evaluation was also completed for "
+                            + ctx.evaluation().getYear() + ", with an overall score of " + outOfFive(r.overall())
+                            + (r.maturityLabel() == null ? "" : " (" + r.maturityLabel() + ")") + ".");
+                    html.note("The detailed Chairman evaluation is reported separately in a confidential report.");
+                },
+                () -> html.note("The Chairman's effectiveness is assessed through the Board Leadership statements "
+                        + "of the Board questionnaire."));
     }
 
     private void directorEvaluation(ReportHtmlBuilder html, ReportContext ctx, Results results) {

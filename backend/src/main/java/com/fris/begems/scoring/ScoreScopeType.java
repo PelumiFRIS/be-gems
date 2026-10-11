@@ -5,5 +5,7 @@ public enum ScoreScopeType {
     BOARD_OVERALL,
     BGEI_CATEGORY,
     BGEI_OVERALL,
-    DIRECTOR_OVERALL
+    DIRECTOR_OVERALL,
+    /** Committee and Chairman evaluations: the average of the dimension scores, with a maturity level. */
+    OVERALL
 }

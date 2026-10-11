@@ -12,6 +12,7 @@ import { Badge } from "../components/Badge";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { ActionsIcon, BoardIcon, ChevronRightIcon, DirectorsIcon, FindingsIcon } from "../components/icons";
+import { evaluationTitle } from "../constants/evaluations";
 import { useAuth } from "../context/AuthContext";
 
 interface BgeiSnapshot {
@@ -208,9 +209,7 @@ export function DashboardPage() {
                       <tr key={evaluation.id}>
                         <td>
                           <Link to={`/evaluations/${evaluation.id}`}>
-                            {evaluation.evaluationType === "BOARD"
-                              ? "Board Evaluation"
-                              : `Peer Evaluation of ${evaluation.subjectDirectorName ?? "?"}`}
+                            {evaluationTitle(evaluation.evaluationType, evaluation.subjectName)}
                           </Link>
                         </td>
                         <td>{evaluation.year}</td>

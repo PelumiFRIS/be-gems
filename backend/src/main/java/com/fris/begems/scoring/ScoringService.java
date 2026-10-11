@@ -36,7 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  * BOARD evaluations get the full treatment (weighted dimension scores, overall
  * board score, governance maturity, BGEI); DIRECTOR_PEER evaluations get a
  * simpler unweighted director-overall score, since weighting/BGEI/maturity are
- * board-level governance metrics that don't apply to an individual.
+ * board-level governance metrics that don't apply to an individual. COMMITTEE and
+ * CHAIRMAN evaluations get an unweighted overall score classified by maturity level.
  */
 @Service
 public class ScoringService {
@@ -182,9 +183,14 @@ public class ScoringService {
             toSave.add(EvaluationScore.create(evaluationId, ScoreScopeType.BGEI_OVERALL, null, null, null,
                     bgeiOverallPct, null, bandLabel));
         } else if (!dimensionScores.isEmpty()) {
-            BigDecimal directorOverall = average(new ArrayList<>(dimensionScores.values()));
-            toSave.add(EvaluationScore.create(evaluationId, ScoreScopeType.DIRECTOR_OVERALL, null, null,
-                    round(directorOverall), null, null, null));
+            BigDecimal overall = round(average(new ArrayList<>(dimensionScores.values())));
+            if (evaluation.getEvaluationType() == EvaluationType.DIRECTOR_PEER) {
+                toSave.add(EvaluationScore.create(evaluationId, ScoreScopeType.DIRECTOR_OVERALL, null, null,
+                        overall, null, null, null));
+            } else {
+                toSave.add(EvaluationScore.create(evaluationId, ScoreScopeType.OVERALL, null, null, overall, null,
+                        classifyMaturity(overall), null));
+            }
         }
 
         evaluationScoreRepository.deleteByEvaluationId(evaluationId);

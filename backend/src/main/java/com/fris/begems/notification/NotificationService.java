@@ -270,8 +270,11 @@ public class NotificationService {
     }
 
     private static String evaluationName(Evaluation evaluation, String subjectName) {
-        return evaluation.getEvaluationType() == EvaluationType.BOARD
-                ? evaluation.getYear() + " Board Evaluation"
-                : evaluation.getYear() + " Peer Evaluation of " + (subjectName == null ? "a director" : subjectName);
+        return evaluation.getYear() + switch (evaluation.getEvaluationType()) {
+            case BOARD -> " Board Evaluation";
+            case DIRECTOR_PEER -> " Peer Evaluation of " + (subjectName == null ? "a director" : subjectName);
+            case COMMITTEE -> " Evaluation of the " + (subjectName == null ? "committee" : subjectName);
+            case CHAIRMAN -> " Chairman Evaluation";
+        };
     }
 }

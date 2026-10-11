@@ -18,7 +18,7 @@ import com.fris.begems.evaluation.dto.ReminderResult;
 import com.fris.begems.evaluation.dto.RespondentSummary;
 import com.fris.begems.framework.EvaluationType;
 import com.fris.begems.framework.Framework;
-import com.fris.begems.framework.FrameworkRepository;
+import com.fris.begems.framework.FrameworkService;
 import com.fris.begems.notification.NotificationService;
 import com.fris.begems.security.AppUserPrincipal;
 import com.fris.begems.user.User;
@@ -36,13 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EvaluationService {
 
-    private static final String ACTIVE_FRAMEWORK_CODE = "NCCG_2018";
 
     private final EvaluationRepository evaluationRepository;
     private final EvaluationRespondentRepository respondentRepository;
     private final BoardRepository boardRepository;
     private final DirectorRepository directorRepository;
-    private final FrameworkRepository frameworkRepository;
+    private final FrameworkService frameworkService;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
     private final CommitteeRepository committeeRepository;
@@ -50,7 +49,7 @@ public class EvaluationService {
 
     public EvaluationService(EvaluationRepository evaluationRepository,
             EvaluationRespondentRepository respondentRepository, BoardRepository boardRepository,
-            DirectorRepository directorRepository, FrameworkRepository frameworkRepository,
+            DirectorRepository directorRepository, FrameworkService frameworkService,
             AuditLogService auditLogService, NotificationService notificationService,
             CommitteeRepository committeeRepository, EvaluationSubjects subjects) {
         this.committeeRepository = committeeRepository;
@@ -59,7 +58,7 @@ public class EvaluationService {
         this.respondentRepository = respondentRepository;
         this.boardRepository = boardRepository;
         this.directorRepository = directorRepository;
-        this.frameworkRepository = frameworkRepository;
+        this.frameworkService = frameworkService;
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
     }
@@ -132,8 +131,7 @@ public class EvaluationService {
             case BOARD -> { }
         }
 
-        Framework framework = frameworkRepository.findByCodeAndActiveTrue(ACTIVE_FRAMEWORK_CODE)
-                .orElseThrow(() -> ApiException.notFound("No active governance framework is configured"));
+        Framework framework = frameworkService.frameworkFor(principal.getOrganizationId());
 
         Evaluation evaluation = Evaluation.create(principal.getOrganizationId(), request.boardId(),
                 framework.getId(), type, subjectDirectorId, request.year());

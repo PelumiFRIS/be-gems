@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { extractErrorMessage } from "../api/client";
-import { getFramework } from "../api/frameworks";
 import { getMyQuestions, saveMyResponse, submitMyEvaluation } from "../api/responses";
 import type { QuestionWithAnswer } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
@@ -13,7 +12,6 @@ export function RespondentQuestionnairePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [questions, setQuestions] = useState<QuestionWithAnswer[]>([]);
-  const [dimensionNames, setDimensionNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -21,15 +19,8 @@ export function RespondentQuestionnairePage() {
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([getMyQuestions(id), getFramework()])
-      .then(([questionList, framework]) => {
-        setQuestions(questionList);
-        const names: Record<string, string> = {};
-        framework.dimensions.forEach((d) => {
-          names[d.id] = d.name;
-        });
-        setDimensionNames(names);
-      })
+    getMyQuestions(id)
+      .then(setQuestions)
       .catch((err) => setError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [id]);
@@ -113,7 +104,7 @@ export function RespondentQuestionnairePage() {
         {!loading &&
           Array.from(questionsByDimension.entries()).map(([dimensionId, dimensionQuestions]) => (
             <section className="dashboard-section" key={dimensionId}>
-              <h2>{dimensionNames[dimensionId] ?? "Dimension"}</h2>
+              <h2>{dimensionQuestions[0].dimensionName ?? "Dimension"}</h2>
               {dimensionQuestions.map((question) => (
                 <div key={question.questionId} className="questionnaire-item">
                   <p>{question.text}</p>

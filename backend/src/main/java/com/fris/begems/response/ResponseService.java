@@ -10,8 +10,11 @@ import com.fris.begems.evaluation.EvaluationRespondent;
 import com.fris.begems.evaluation.EvaluationRespondentRepository;
 import com.fris.begems.evaluation.EvaluationStatus;
 import com.fris.begems.evaluation.RespondentStatus;
+import com.fris.begems.framework.Dimension;
+import com.fris.begems.framework.DimensionRepository;
 import com.fris.begems.framework.Question;
 import com.fris.begems.framework.QuestionRepository;
+import com.fris.begems.framework.ResponseType;
 import com.fris.begems.notification.NotificationService;
 import com.fris.begems.response.dto.MyEvaluationSummary;
 import com.fris.begems.response.dto.QuestionWithAnswer;
@@ -19,6 +22,7 @@ import com.fris.begems.response.dto.SaveResponseRequest;
 import com.fris.begems.security.AppUserPrincipal;
 import com.fris.begems.user.UserRepository;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,12 +41,15 @@ public class ResponseService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final EvaluationSubjects subjects;
+    private final DimensionRepository dimensionRepository;
 
     public ResponseService(DirectorRepository directorRepository,
             EvaluationRespondentRepository respondentRepository, EvaluationRepository evaluationRepository,
             QuestionRepository questionRepository, ResponseRepository responseRepository,
-            UserRepository userRepository, NotificationService notificationService, EvaluationSubjects subjects) {
+            UserRepository userRepository, NotificationService notificationService, EvaluationSubjects subjects,
+            DimensionRepository dimensionRepository) {
         this.subjects = subjects;
+        this.dimensionRepository = dimensionRepository;
         this.directorRepository = directorRepository;
         this.respondentRepository = respondentRepository;
         this.evaluationRepository = evaluationRepository;
@@ -78,8 +85,20 @@ public class ResponseService {
         Map<UUID, Response> answersByQuestion = responseRepository
                 .findByEvaluationRespondentId(respondent.getId()).stream()
                 .collect(Collectors.toMap(Response::getQuestionId, r -> r));
+        List<Dimension> dimensions = dimensionRepository.findByFrameworkIdOrderByDisplayOrder(
+                evaluation.getFrameworkId());
+        Map<UUID, String> dimensionNames = dimensions.stream()
+                .collect(Collectors.toMap(Dimension::getId, Dimension::getName));
+        Map<UUID, Integer> dimensionOrder = dimensions.stream()
+                .collect(Collectors.toMap(Dimension::getId, Dimension::getDisplayOrder));
+        // Question display order restarts within each dimension, so order by dimension first; open-ended
+        // questions come last.
         return questions.stream()
-                .map(question -> QuestionWithAnswer.from(question, answersByQuestion.get(question.getId())))
+                .sorted(Comparator.comparing((Question q) -> q.getResponseType() == ResponseType.NARRATIVE)
+                        .thenComparing(q -> dimensionOrder.getOrDefault(q.getDimensionId(), Integer.MAX_VALUE))
+                        .thenComparingInt(Question::getDisplayOrder))
+                .map(question -> QuestionWithAnswer.from(question, dimensionNames.get(question.getDimensionId()),
+                        answersByQuestion.get(question.getId())))
                 .toList();
     }
 
@@ -107,7 +126,9 @@ public class ResponseService {
             respondentRepository.save(respondent);
         }
 
-        return QuestionWithAnswer.from(question, response);
+        String dimensionName = dimensionRepository.findById(question.getDimensionId()).map(Dimension::getName)
+                .orElse(null);
+        return QuestionWithAnswer.from(question, dimensionName, response);
     }
 
     @Transactional

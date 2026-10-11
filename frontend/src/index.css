@@ -927,6 +927,44 @@ button.notification-item.unread::before {
   color: #fff;
 }
 
+.badge-in_use {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-draft {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.framework-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.framework-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.framework-item:last-child {
+  border-bottom: none;
+}
+
+.framework-item h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.framework-item p {
+  margin: 0 0 4px;
+}
+
 .questionnaire-item {
   padding: 14px 0;
   border-bottom: 1px solid var(--border);

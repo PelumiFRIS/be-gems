@@ -5,6 +5,7 @@ import { createBoard, listBoards } from "../api/boards";
 import { extractErrorMessage } from "../api/client";
 import { deleteDirector, inviteDirector, listDirectors } from "../api/directors";
 import type { BoardSummary, CommitteeSummary, DirectorSummary } from "../api/types";
+import { FrameworkPanel } from "../components/FrameworkPanel";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { CLASSIFICATION_LABELS, canManageBoard } from "../constants/directors";
@@ -343,6 +344,8 @@ export function BoardSetupPage() {
                 </>
               )}
             </section>
+
+            <FrameworkPanel canChange={canManage} />
           </>
         )}
       </main>

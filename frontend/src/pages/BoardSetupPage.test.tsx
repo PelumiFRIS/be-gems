@@ -11,6 +11,7 @@ import { BoardSetupPage } from "./BoardSetupPage";
 
 vi.mock("../components/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("../components/TopBar", () => ({ TopBar: () => null }));
+vi.mock("../components/FrameworkPanel", () => ({ FrameworkPanel: () => null }));
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../api/boards", () => ({ listBoards: vi.fn(), createBoard: vi.fn() }));
 vi.mock("../api/committees", () => ({ listCommittees: vi.fn(), createCommittee: vi.fn() }));

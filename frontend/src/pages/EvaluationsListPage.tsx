@@ -5,12 +5,14 @@ import { extractErrorMessage } from "../api/client";
 import { listCommittees } from "../api/committees";
 import { listDirectors } from "../api/directors";
 import { createEvaluation, listEvaluations } from "../api/evaluations";
+import { getFramework } from "../api/frameworks";
 import type {
   BoardSummary,
   CommitteeSummary,
   DirectorSummary,
   EvaluationSummary,
   EvaluationType,
+  FrameworkDetail,
 } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
@@ -32,6 +34,7 @@ export function EvaluationsListPage() {
   const [subjectDirectorId, setSubjectDirectorId] = useState("");
   const [subjectCommitteeId, setSubjectCommitteeId] = useState("");
   const [committees, setCommittees] = useState<CommitteeSummary[]>([]);
+  const [framework, setFramework] = useState<FrameworkDetail | null>(null);
   const chairman = directors.find((d) => d.classification === "CHAIRMAN");
   const [year, setYear] = useState(new Date().getFullYear());
   const [creating, setCreating] = useState(false);
@@ -44,13 +47,15 @@ export function EvaluationsListPage() {
           return;
         }
         setBoard(boards[0]);
-        const [directorList, evaluationList, committeeList] = await Promise.all([
+        const [directorList, evaluationList, committeeList, activeFramework] = await Promise.all([
           listDirectors(boards[0].id),
           listEvaluations(boards[0].id),
           listCommittees(boards[0].id),
+          getFramework(),
         ]);
         setDirectors(directorList);
         setCommittees(committeeList);
+        setFramework(activeFramework);
         setEvaluations(evaluationList);
       })
       .catch((err) => setError(extractErrorMessage(err)))
@@ -194,6 +199,16 @@ export function EvaluationsListPage() {
                   {creating ? "Creating..." : "Create evaluation"}
                 </button>
               </form>
+              )}
+              {canCreate && framework && (
+                <p className="table-hint form-hint">
+                  New evaluations use the {framework.name} ({framework.version})
+                  {framework.draft && ", a draft question set awaiting review"}. Change this in{" "}
+                  <Link className="text-link" to="/board-setup">
+                    Board Setup
+                  </Link>
+                  .
+                </p>
               )}
             </section>
           </>

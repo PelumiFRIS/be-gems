@@ -271,6 +271,7 @@ export interface AddRespondentPayload {
 export interface QuestionWithAnswer {
   questionId: string;
   dimensionId: string;
+  dimensionName: string | null;
   text: string;
   responseType: ResponseType;
   mandatory: boolean;
@@ -318,7 +319,23 @@ export interface FrameworkDetail {
   code: string;
   name: string;
   version: string;
+  description: string | null;
+  /** Content still awaiting review by First Registrars. */
+  draft: boolean;
   dimensions: DimensionSummary[];
+}
+
+export interface FrameworkOption {
+  id: string;
+  code: string;
+  name: string;
+  version: string;
+  description: string | null;
+  draft: boolean;
+  /** The framework the organisation's new evaluations use. */
+  selected: boolean;
+  dimensionCount: number;
+  questionCounts: Partial<Record<EvaluationType, number>>;
 }
 
 export interface ScoreRowSummary {

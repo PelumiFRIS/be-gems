@@ -63,7 +63,8 @@ public class BenchmarkService {
 
     public BenchmarkSettings settings(AppUserPrincipal principal) {
         Benchmarks benchmarks = benchmarksFor(principal.getOrganizationId());
-        List<BenchmarkTargetSummary> dimensions = frameworkService.getActiveFramework().dimensions().stream()
+        List<BenchmarkTargetSummary> dimensions = frameworkService.getActiveFramework(principal.getOrganizationId())
+                .dimensions().stream()
                 .map(d -> summary(d, benchmarks.forDimension(d.id())))
                 .toList();
         Benchmarks.Target bgei = benchmarks.bgei();

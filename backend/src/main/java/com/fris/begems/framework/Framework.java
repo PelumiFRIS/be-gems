@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Seeded reference data (NCCG 2018 for MVP) — no write endpoints yet; more frameworks are Phase 2. */
+/** Seeded reference data (NCCG 2018, CBN 2023) — organisations choose one, but can't edit them. */
 @Entity
 @Table(name = "frameworks")
 @Getter
@@ -35,6 +35,13 @@ public class Framework {
     @Column(name = "effective_date")
     private LocalDate effectiveDate;
 
+    /** Whether organisations can choose this framework. */
     @Column(name = "is_active", nullable = false)
     private boolean active;
+
+    private String description;
+
+    /** Content still awaiting FRIS review; shown with a draft label. */
+    @Column(name = "is_draft", nullable = false)
+    private boolean draft;
 }

@@ -28,6 +28,10 @@ public class Organization {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The framework new evaluations use; null means the default framework. */
+    @Column(name = "framework_id")
+    private UUID frameworkId;
+
     public static Organization create(String name) {
         Organization organization = new Organization();
         organization.setId(UUID.randomUUID());

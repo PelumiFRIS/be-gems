@@ -4,16 +4,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserSummary } from "../api/types";
 import { useAuth } from "../context/AuthContext";
-import { getFramework } from "../api/frameworks";
 import { getMyQuestions, saveMyResponse, submitMyEvaluation } from "../api/responses";
 import { RespondentQuestionnairePage } from "./RespondentQuestionnairePage";
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: vi.fn(),
-}));
-
-vi.mock("../api/frameworks", () => ({
-  getFramework: vi.fn(),
 }));
 
 vi.mock("../api/responses", () => ({
@@ -23,7 +18,6 @@ vi.mock("../api/responses", () => ({
 }));
 
 const mockedUseAuth = vi.mocked(useAuth);
-const mockedGetFramework = vi.mocked(getFramework);
 const mockedGetMyQuestions = vi.mocked(getMyQuestions);
 const mockedSaveMyResponse = vi.mocked(saveMyResponse);
 const mockedSubmitMyEvaluation = vi.mocked(submitMyEvaluation);
@@ -56,13 +50,6 @@ describe("RespondentQuestionnairePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({ user, loading: false } as unknown as ReturnType<typeof useAuth>);
-    mockedGetFramework.mockResolvedValue({
-      id: "framework-1",
-      code: "NCCG_2018",
-      name: "NCCG 2018",
-      version: "1.0",
-      dimensions: [{ id: "dim-1", code: "BC", name: "Board Composition", defaultWeightPct: 10, bgeiCategory: "Board Composition" }],
-    });
   });
 
   it("shows a previously saved answer and lets the respondent resume", async () => {
@@ -70,6 +57,7 @@ describe("RespondentQuestionnairePage", () => {
       {
         questionId: "q-1",
         dimensionId: "dim-1",
+        dimensionName: "Board Composition",
         text: "The board meets its stated quorum requirements.",
         responseType: "RATING_1_5",
         mandatory: true,
@@ -96,6 +84,7 @@ describe("RespondentQuestionnairePage", () => {
       {
         questionId: "q-1",
         dimensionId: "dim-1",
+        dimensionName: "Board Composition",
         text: "The board meets its stated quorum requirements.",
         responseType: "RATING_1_5",
         mandatory: true,
@@ -107,6 +96,7 @@ describe("RespondentQuestionnairePage", () => {
     mockedSaveMyResponse.mockResolvedValue({
       questionId: "q-1",
       dimensionId: "dim-1",
+      dimensionName: "Board Composition",
       text: "The board meets its stated quorum requirements.",
       responseType: "RATING_1_5",
       mandatory: true,

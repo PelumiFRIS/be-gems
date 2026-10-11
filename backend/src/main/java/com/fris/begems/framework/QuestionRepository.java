@@ -8,4 +8,6 @@ public interface QuestionRepository extends JpaRepository<Question, UUID> {
 
     List<Question> findByFrameworkIdAndEvaluationTypeOrderByDisplayOrder(UUID frameworkId,
             EvaluationType evaluationType);
+
+    long countByFrameworkIdAndEvaluationType(UUID frameworkId, EvaluationType evaluationType);
 }

@@ -9,6 +9,7 @@ import java.util.UUID;
 public record QuestionWithAnswer(
         UUID questionId,
         UUID dimensionId,
+        String dimensionName,
         String text,
         ResponseType responseType,
         boolean mandatory,
@@ -16,10 +17,11 @@ public record QuestionWithAnswer(
         String textValue,
         BigDecimal numericValue) {
 
-    public static QuestionWithAnswer from(Question question, Response answer) {
+    public static QuestionWithAnswer from(Question question, String dimensionName, Response answer) {
         return new QuestionWithAnswer(
                 question.getId(),
                 question.getDimensionId(),
+                dimensionName,
                 question.getText(),
                 question.getResponseType(),
                 question.isMandatory(),

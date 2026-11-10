@@ -7,6 +7,9 @@ import com.fris.begems.board.BoardRepository;
 import com.fris.begems.committee.CommitteeMemberRepository;
 import com.fris.begems.committee.CommitteeService;
 import com.fris.begems.common.ApiException;
+import com.fris.begems.director.DirectorBulkUploadParser.ParsedRow;
+import com.fris.begems.director.dto.BulkUploadDirectorsResult;
+import com.fris.begems.director.dto.BulkUploadRowError;
 import com.fris.begems.director.dto.CreateDirectorRequest;
 import com.fris.begems.director.dto.DirectorCvSummary;
 import com.fris.begems.director.dto.DirectorDetail;
@@ -23,6 +26,8 @@ import com.fris.begems.user.User;
 import com.fris.begems.user.UserRepository;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -39,6 +44,8 @@ public class DirectorService {
     private static final Set<String> CV_EXTENSIONS = Set.of("pdf", "doc", "docx");
     private static final Set<Role> BIODATA_VIEWER_ROLES = Set.of(Role.ORG_ADMIN, Role.COMPANY_SECRETARY,
             Role.EVALUATOR);
+    private static final int MAX_BULK_UPLOAD_ROWS = 500;
+    private final DirectorBulkUploadParser bulkUploadParser = new DirectorBulkUploadParser();
 
     private final DirectorRepository directorRepository;
     private final DirectorCvRepository directorCvRepository;
@@ -99,6 +106,73 @@ public class DirectorService {
         auditLogService.record(principal, AuditAction.DIRECTOR_CREATED, AuditEntityType.DIRECTOR, director.getId(),
                 "Added \"" + director.getName() + "\" to the board");
         return DirectorSummary.from(director);
+    }
+
+    @Transactional
+    public BulkUploadDirectorsResult bulkUpload(AppUserPrincipal principal, UUID boardId, MultipartFile file) {
+        boardRepository.lockByIdAndOrganizationId(boardId, principal.getOrganizationId())
+                .orElseThrow(() -> ApiException.notFound("Board not found"));
+        if (file == null || file.isEmpty()) {
+            throw ApiException.badRequest("Choose an Excel file to upload");
+        }
+
+        List<ParsedRow> rows;
+        try {
+            rows = bulkUploadParser.parse(file.getInputStream());
+        } catch (DirectorBulkUploadParser.InvalidWorkbookException e) {
+            throw ApiException.badRequest(e.getMessage());
+        } catch (IOException | RuntimeException e) {
+            throw ApiException.badRequest(
+                    "Could not read this file — make sure it's a valid .xlsx or .xls spreadsheet");
+        }
+        if (rows.isEmpty()) {
+            throw ApiException.badRequest("No director rows found. Use the template and keep the header row.");
+        }
+        if (rows.size() > MAX_BULK_UPLOAD_ROWS) {
+            throw ApiException.badRequest("This file has more than " + MAX_BULK_UPLOAD_ROWS
+                    + " rows — split it into smaller batches");
+        }
+
+        List<DirectorSummary> created = new ArrayList<>();
+        List<BulkUploadRowError> errors = new ArrayList<>();
+        Set<String> seenEmails = new HashSet<>();
+
+        for (ParsedRow row : rows) {
+            if (row.error() != null) {
+                errors.add(new BulkUploadRowError(row.rowNumber(), row.error()));
+                continue;
+            }
+            String email = row.email().trim();
+            if (!seenEmails.add(email.toLowerCase(Locale.ROOT))) {
+                errors.add(new BulkUploadRowError(row.rowNumber(),
+                        "email \"" + email + "\" is repeated earlier in this file"));
+                continue;
+            }
+            if (directorRepository.existsByBoardIdAndEmailIgnoreCase(boardId, email)) {
+                errors.add(new BulkUploadRowError(row.rowNumber(),
+                        "a director with email \"" + email + "\" is already on the board"));
+                continue;
+            }
+
+            Director director = Director.create(principal.getOrganizationId(), boardId, row);
+            directorRepository.save(director);
+            created.add(DirectorSummary.from(director));
+        }
+
+        if (!created.isEmpty()) {
+            auditLogService.record(principal, AuditAction.DIRECTORS_BULK_UPLOADED, AuditEntityType.DIRECTOR, boardId,
+                    "Added " + created.size() + " director(s) to the board from an Excel upload");
+        }
+
+        return new BulkUploadDirectorsResult(created, errors);
+    }
+
+    byte[] bulkUploadTemplate() {
+        try {
+            return DirectorBulkUploadParser.buildTemplate();
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not build the director upload template", e);
+        }
     }
 
     @Transactional

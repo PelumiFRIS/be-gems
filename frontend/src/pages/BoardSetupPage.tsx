@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { createCommittee, listCommittees } from "../api/committees";
+import { createCommittee, deleteCommittee, listCommittees, updateCommittee } from "../api/committees";
 import { createBoard, listBoards } from "../api/boards";
 import { extractErrorMessage } from "../api/client";
-import { deleteDirector, inviteDirector, listDirectors } from "../api/directors";
-import type { BoardSummary, CommitteeSummary, DirectorSummary } from "../api/types";
+import {
+  bulkUploadDirectors,
+  deleteDirector,
+  downloadDirectorBulkUploadTemplate,
+  inviteDirector,
+  listDirectors,
+} from "../api/directors";
+import type { BoardSummary, BulkUploadDirectorsResult, CommitteeSummary, DirectorSummary } from "../api/types";
 import { FrameworkPanel } from "../components/FrameworkPanel";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
@@ -32,9 +38,17 @@ export function BoardSetupPage() {
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingCommitteeId, setEditingCommitteeId] = useState<string | null>(null);
+  const [editingCommitteeName, setEditingCommitteeName] = useState("");
+  const [confirmingDeleteCommitteeId, setConfirmingDeleteCommitteeId] = useState<string | null>(null);
+  const [committeeError, setCommitteeError] = useState<string | null>(null);
   const [revealedInvite, setRevealedInvite] = useState<{ name: string; email: string; password: string } | null>(
     null,
   );
+  const [uploading, setUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<BulkUploadDirectorsResult | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     listBoards()
@@ -86,6 +100,38 @@ export function BoardSetupPage() {
     });
   }
 
+  function startEditCommittee(committee: CommitteeSummary) {
+    setCommitteeError(null);
+    setEditingCommitteeId(committee.id);
+    setEditingCommitteeName(committee.name);
+  }
+
+  async function handleSaveCommittee(committee: CommitteeSummary) {
+    setCommitteeError(null);
+    try {
+      const updated = await updateCommittee(committee.id, {
+        name: editingCommitteeName.trim(),
+        meetingFrequency: committee.meetingFrequency,
+        mandate: committee.mandate,
+      });
+      setCommittees((prev) => prev.map((c) => (c.id === committee.id ? updated : c)));
+      setEditingCommitteeId(null);
+    } catch (err) {
+      setCommitteeError(extractErrorMessage(err));
+    }
+  }
+
+  async function handleDeleteCommittee(committeeId: string) {
+    setCommitteeError(null);
+    try {
+      await deleteCommittee(committeeId);
+      setCommittees((prev) => prev.filter((c) => c.id !== committeeId));
+      setConfirmingDeleteCommitteeId(null);
+    } catch (err) {
+      setCommitteeError(extractErrorMessage(err));
+    }
+  }
+
   async function handleInvite(director: DirectorSummary) {
     if (invitingId) return;
     setError(null);
@@ -116,6 +162,25 @@ export function BoardSetupPage() {
       setError(extractErrorMessage(err));
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleBulkUploadFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file || !board) return;
+    setUploadError(null);
+    setUploadResult(null);
+    setUploading(true);
+    try {
+      const result = await bulkUploadDirectors(board.id, file);
+      setDirectors((prev) => [...prev, ...result.created]);
+      setUploadResult(result);
+    } catch (err) {
+      setUploadError(extractErrorMessage(err));
+    } finally {
+      setUploading(false);
+      input.value = "";
     }
   }
 
@@ -185,11 +250,63 @@ export function BoardSetupPage() {
                   <p className="table-hint section-subtitle">{board.name}</p>
                 </div>
                 {canManage && (
-                  <Link className="button-link" to="/board-setup/directors/new">
-                    Add director
-                  </Link>
+                  <div className="section-heading-actions">
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() => downloadDirectorBulkUploadTemplate()}
+                    >
+                      Download Excel template
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={uploading}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {uploading ? "Uploading..." : "Upload from Excel"}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".xlsx,.xls"
+                      className="visually-hidden"
+                      onChange={handleBulkUploadFile}
+                    />
+                    <Link className="button-link" to="/board-setup/directors/new">
+                      Add director
+                    </Link>
+                  </div>
                 )}
               </div>
+
+              {uploadError && <p className="form-error">{uploadError}</p>}
+              {uploadResult && (
+                <div className="dashboard-section key-reveal">
+                  <p>
+                    Added {uploadResult.created.length} director{uploadResult.created.length === 1 ? "" : "s"} from
+                    the file.
+                  </p>
+                  {uploadResult.errors.length > 0 && (
+                    <>
+                      <p className="form-error">
+                        {uploadResult.errors.length} row{uploadResult.errors.length === 1 ? "" : "s"} couldn&apos;t be
+                        added:
+                      </p>
+                      <ul className="simple-list">
+                        {uploadResult.errors.map((e) => (
+                          <li key={e.row}>
+                            Row {e.row}: {e.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <button type="button" className="secondary small" onClick={() => setUploadResult(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              )}
 
               {directors.length === 0 ? (
                 <p className="table-hint">No directors yet.</p>
@@ -293,6 +410,7 @@ export function BoardSetupPage() {
 
             <section className="dashboard-section">
               <h2>Committees</h2>
+              {committeeError && <p className="form-error">{committeeError}</p>}
               {committees.length === 0 ? (
                 <p className="table-hint">No committees yet.</p>
               ) : (
@@ -302,15 +420,27 @@ export function BoardSetupPage() {
                       <th>Committee</th>
                       <th>Chair</th>
                       <th>Members</th>
+                      {canManage && <th>Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {committees.map((c) => {
                       const chair = c.members.find((m) => m.role === "CHAIR");
                       const members = c.members.filter((m) => m.role !== "CHAIR");
+                      const isEditing = editingCommitteeId === c.id;
                       return (
                         <tr key={c.id}>
-                          <td>{c.name}</td>
+                          <td>
+                            {isEditing ? (
+                              <input
+                                value={editingCommitteeName}
+                                onChange={(e) => setEditingCommitteeName(e.target.value)}
+                                autoFocus
+                              />
+                            ) : (
+                              c.name
+                            )}
+                          </td>
                           <td>
                             {chair ? directorNames.get(chair.directorId) : <span className="table-hint">Not set</span>}
                           </td>
@@ -321,6 +451,47 @@ export function BoardSetupPage() {
                               <span className="table-hint">None</span>
                             )}
                           </td>
+                          {canManage && (
+                            <td>
+                              {isEditing ? (
+                                <div className="button-row">
+                                  <button type="button" onClick={() => handleSaveCommittee(c)}>
+                                    Save
+                                  </button>
+                                  <button type="button" className="secondary" onClick={() => setEditingCommitteeId(null)}>
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : confirmingDeleteCommitteeId === c.id ? (
+                                <div className="button-row">
+                                  <span className="table-hint">Delete this committee?</span>
+                                  <button type="button" onClick={() => handleDeleteCommittee(c.id)}>
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="secondary"
+                                    onClick={() => setConfirmingDeleteCommitteeId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="button-row">
+                                  <button type="button" className="secondary" onClick={() => startEditCommittee(c)}>
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="secondary"
+                                    onClick={() => setConfirmingDeleteCommitteeId(c.id)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

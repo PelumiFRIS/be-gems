@@ -17,6 +17,8 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, UUID> {
 
     boolean existsBySubjectDirectorId(UUID subjectDirectorId);
 
+    boolean existsBySubjectCommitteeId(UUID subjectCommitteeId);
+
     /** Serialises approval decisions so two people can't both move the same report on from one stage. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Evaluation e where e.id = :id and e.organizationId = :organizationId")

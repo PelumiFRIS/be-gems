@@ -19,6 +19,7 @@ import com.fris.begems.evaluation.dto.RespondentSummary;
 import com.fris.begems.framework.EvaluationType;
 import com.fris.begems.framework.Framework;
 import com.fris.begems.framework.FrameworkService;
+import com.fris.begems.framework.dto.QuestionSummary;
 import com.fris.begems.notification.NotificationService;
 import com.fris.begems.security.AppUserPrincipal;
 import com.fris.begems.user.User;
@@ -131,7 +132,9 @@ public class EvaluationService {
             case BOARD -> { }
         }
 
-        Framework framework = frameworkService.frameworkFor(principal.getOrganizationId());
+        Framework framework = request.frameworkId() != null
+                ? frameworkService.requireActiveFramework(request.frameworkId())
+                : frameworkService.frameworkFor(principal.getOrganizationId());
 
         Evaluation evaluation = Evaluation.create(principal.getOrganizationId(), request.boardId(),
                 framework.getId(), type, subjectDirectorId, request.year());
@@ -149,18 +152,71 @@ public class EvaluationService {
     public EvaluationDetail addRespondent(AppUserPrincipal principal, UUID evaluationId,
             AddRespondentRequest request) {
         Evaluation evaluation = requireEvaluationInOrganization(principal, evaluationId);
-        if (evaluation.getStatus() != EvaluationStatus.DRAFT) {
-            throw ApiException.conflict("Respondents can only be added while the evaluation is in draft");
+        if (evaluation.getStatus() != EvaluationStatus.DRAFT && evaluation.getStatus() != EvaluationStatus.LAUNCHED) {
+            throw ApiException.conflict("Respondents can only be added while the evaluation is open");
         }
         requireDirectorOnBoard(principal, request.directorId(), evaluation.getBoardId());
         if (respondentRepository.existsByEvaluationIdAndDirectorId(evaluationId, request.directorId())) {
             throw ApiException.conflict("This director is already a respondent on this evaluation");
         }
 
-        respondentRepository.save(
-                EvaluationRespondent.create(evaluationId, request.directorId(), request.confidentialityMode()));
+        EvaluationRespondent respondent = EvaluationRespondent.create(evaluationId, request.directorId(),
+                request.confidentialityMode());
+        respondentRepository.save(respondent);
+
+        auditLogService.record(principal, AuditAction.EVALUATION_RESPONDENT_ADDED, AuditEntityType.EVALUATION,
+                evaluation.getId(), "Added a respondent" + (evaluation.getStatus() == EvaluationStatus.LAUNCHED
+                        ? " to the launched evaluation" : ""));
+
+        if (evaluation.getStatus() == EvaluationStatus.LAUNCHED) {
+            String subjectName = subjects.nameOf(evaluation);
+            notificationService.notifyEvaluationLaunched(evaluation, subjectName,
+                    notificationService.respondentUsers(List.of(respondent)));
+        }
 
         return getDetail(principal, evaluationId);
+    }
+
+    /** Cancels an invite. Allowed any time before the respondent has submitted; blocked after. */
+    @Transactional
+    public EvaluationDetail removeRespondent(AppUserPrincipal principal, UUID evaluationId, UUID directorId) {
+        Evaluation evaluation = requireEvaluationInOrganization(principal, evaluationId);
+        EvaluationRespondent respondent = respondentRepository.findByEvaluationIdAndDirectorId(evaluationId,
+                directorId).orElseThrow(() -> ApiException.notFound("This director is not a respondent on this evaluation"));
+        if (respondent.getStatus() == RespondentStatus.SUBMITTED) {
+            throw ApiException.conflict("This respondent has already submitted, so they can't be uninvited");
+        }
+
+        respondentRepository.delete(respondent);
+
+        auditLogService.record(principal, AuditAction.EVALUATION_RESPONDENT_REMOVED, AuditEntityType.EVALUATION,
+                evaluation.getId(), "Uninvited a respondent");
+
+        return getDetail(principal, evaluationId);
+    }
+
+    /** Sets or changes the deadline respondents are asked to submit by. Allowed until the evaluation closes. */
+    @Transactional
+    public EvaluationSummary setDueDate(AppUserPrincipal principal, UUID evaluationId, LocalDate dueDate) {
+        Evaluation evaluation = requireEvaluationInOrganization(principal, evaluationId);
+        if (evaluation.getStatus() == EvaluationStatus.CLOSED || evaluation.getStatus() == EvaluationStatus.SCORED) {
+            throw ApiException.conflict("The due date can't be changed once the evaluation is closed");
+        }
+
+        evaluation.setDueDate(dueDate);
+        evaluationRepository.save(evaluation);
+
+        auditLogService.record(principal, AuditAction.EVALUATION_DUE_DATE_SET, AuditEntityType.EVALUATION,
+                evaluation.getId(), dueDate == null ? "Cleared the response deadline"
+                        : "Set the response deadline to " + dueDate);
+
+        return EvaluationSummary.from(evaluation, subjects.nameOf(evaluation));
+    }
+
+    /** The survey questions for this evaluation's framework and type, for the Company Secretary/Evaluator to preview. */
+    public List<QuestionSummary> getQuestions(AppUserPrincipal principal, UUID evaluationId) {
+        Evaluation evaluation = requireEvaluationInOrganization(principal, evaluationId);
+        return frameworkService.getQuestionsForFramework(evaluation.getFrameworkId(), evaluation.getEvaluationType());
     }
 
     @Transactional

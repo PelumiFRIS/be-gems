@@ -59,10 +59,19 @@ public class FrameworkService {
         return detail(frameworkFor(organizationId));
     }
 
+    /** An active framework by id, for callers that let the caller choose one explicitly (e.g. per evaluation). */
+    public Framework requireActiveFramework(UUID frameworkId) {
+        return frameworkRepository.findById(frameworkId)
+                .filter(Framework::isActive)
+                .orElseThrow(() -> ApiException.notFound("Governance framework not found"));
+    }
+
     public List<QuestionSummary> getQuestions(UUID organizationId, EvaluationType evaluationType) {
-        return questionRepository
-                .findByFrameworkIdAndEvaluationTypeOrderByDisplayOrder(frameworkFor(organizationId).getId(),
-                        evaluationType)
+        return getQuestionsForFramework(frameworkFor(organizationId).getId(), evaluationType);
+    }
+
+    public List<QuestionSummary> getQuestionsForFramework(UUID frameworkId, EvaluationType evaluationType) {
+        return questionRepository.findByFrameworkIdAndEvaluationTypeOrderByDisplayOrder(frameworkId, evaluationType)
                 .stream()
                 .map(QuestionSummary::from)
                 .toList();

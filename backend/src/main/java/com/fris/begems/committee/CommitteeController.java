@@ -3,6 +3,7 @@ package com.fris.begems.committee;
 import com.fris.begems.committee.dto.AddCommitteeMemberRequest;
 import com.fris.begems.committee.dto.CommitteeSummary;
 import com.fris.begems.committee.dto.CreateCommitteeRequest;
+import com.fris.begems.committee.dto.UpdateCommitteeRequest;
 import com.fris.begems.security.AppUserPrincipal;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +43,20 @@ public class CommitteeController {
     public ResponseEntity<CommitteeSummary> create(@AuthenticationPrincipal AppUserPrincipal principal,
             @Valid @RequestBody CreateCommitteeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(committeeService.create(principal, request));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN', 'COMPANY_SECRETARY')")
+    public CommitteeSummary update(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id,
+            @Valid @RequestBody UpdateCommitteeRequest request) {
+        return committeeService.update(principal, id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN', 'COMPANY_SECRETARY')")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
+        committeeService.delete(principal, id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/members")

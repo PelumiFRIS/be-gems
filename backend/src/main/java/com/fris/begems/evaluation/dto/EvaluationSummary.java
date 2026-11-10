@@ -11,6 +11,7 @@ import java.util.UUID;
 public record EvaluationSummary(
         UUID id,
         UUID boardId,
+        UUID frameworkId,
         EvaluationType evaluationType,
         UUID subjectDirectorId,
         String subjectDirectorName,
@@ -18,6 +19,7 @@ public record EvaluationSummary(
         EvaluationStatus status,
         LocalDate startDate,
         LocalDate closeDate,
+        LocalDate dueDate,
         ReportStage reportStage,
         UUID subjectCommitteeId,
         String subjectName) {
@@ -26,6 +28,7 @@ public record EvaluationSummary(
         return new EvaluationSummary(
                 evaluation.getId(),
                 evaluation.getBoardId(),
+                evaluation.getFrameworkId(),
                 evaluation.getEvaluationType(),
                 evaluation.getSubjectDirectorId(),
                 evaluation.getSubjectDirectorId() == null ? null : subjectName,
@@ -33,6 +36,7 @@ public record EvaluationSummary(
                 evaluation.getStatus(),
                 evaluation.getStartDate(),
                 evaluation.getCloseDate(),
+                evaluation.getDueDate(),
                 evaluation.getReportStage(),
                 evaluation.getSubjectCommitteeId(),
                 subjectName);

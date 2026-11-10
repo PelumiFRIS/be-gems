@@ -5,7 +5,7 @@ import { extractErrorMessage } from "../api/client";
 import { listCommittees } from "../api/committees";
 import { listDirectors } from "../api/directors";
 import { createEvaluation, listEvaluations } from "../api/evaluations";
-import { getFramework } from "../api/frameworks";
+import { getFramework, listFrameworks } from "../api/frameworks";
 import type {
   BoardSummary,
   CommitteeSummary,
@@ -13,6 +13,7 @@ import type {
   EvaluationSummary,
   EvaluationType,
   FrameworkDetail,
+  FrameworkOption,
 } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
@@ -35,6 +36,8 @@ export function EvaluationsListPage() {
   const [subjectCommitteeId, setSubjectCommitteeId] = useState("");
   const [committees, setCommittees] = useState<CommitteeSummary[]>([]);
   const [framework, setFramework] = useState<FrameworkDetail | null>(null);
+  const [frameworks, setFrameworks] = useState<FrameworkOption[]>([]);
+  const [frameworkId, setFrameworkId] = useState("");
   const chairman = directors.find((d) => d.classification === "CHAIRMAN");
   const [year, setYear] = useState(new Date().getFullYear());
   const [creating, setCreating] = useState(false);
@@ -47,15 +50,18 @@ export function EvaluationsListPage() {
           return;
         }
         setBoard(boards[0]);
-        const [directorList, evaluationList, committeeList, activeFramework] = await Promise.all([
+        const [directorList, evaluationList, committeeList, activeFramework, frameworkOptions] = await Promise.all([
           listDirectors(boards[0].id),
           listEvaluations(boards[0].id),
           listCommittees(boards[0].id),
           getFramework(),
+          listFrameworks(),
         ]);
         setDirectors(directorList);
         setCommittees(committeeList);
         setFramework(activeFramework);
+        setFrameworks(frameworkOptions);
+        setFrameworkId(activeFramework.id);
         setEvaluations(evaluationList);
       })
       .catch((err) => setError(extractErrorMessage(err)))
@@ -74,6 +80,7 @@ export function EvaluationsListPage() {
         subjectDirectorId: evaluationType === "DIRECTOR_PEER" ? subjectDirectorId : undefined,
         subjectCommitteeId: evaluationType === "COMMITTEE" ? subjectCommitteeId : undefined,
         year,
+        frameworkId: frameworkId && frameworkId !== framework?.id ? frameworkId : undefined,
       });
       setEvaluations((prev) => [created, ...prev]);
       setSubjectDirectorId("");
@@ -195,12 +202,24 @@ export function EvaluationsListPage() {
                     required
                   />
                 </label>
+                {frameworks.length > 1 && (
+                  <label>
+                    Governance framework
+                    <select value={frameworkId} onChange={(e) => setFrameworkId(e.target.value)}>
+                      {frameworks.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} ({f.version}){f.draft ? " — draft" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <button type="submit" disabled={creating}>
                   {creating ? "Creating..." : "Create evaluation"}
                 </button>
               </form>
               )}
-              {canCreate && framework && (
+              {canCreate && framework && frameworks.length <= 1 && (
                 <p className="table-hint form-hint">
                   New evaluations use the {framework.name} ({framework.version})
                   {framework.draft && ", a draft question set awaiting review"}. Change this in{" "}

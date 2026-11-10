@@ -12,4 +12,6 @@ public interface CommitteeRepository extends JpaRepository<Committee, UUID> {
     Optional<Committee> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
     boolean existsByBoardIdAndNameIgnoreCase(UUID boardId, String name);
+
+    boolean existsByBoardIdAndNameIgnoreCaseAndIdNot(UUID boardId, String name, UUID id);
 }

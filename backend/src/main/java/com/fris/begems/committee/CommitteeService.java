@@ -6,9 +6,11 @@ import com.fris.begems.committee.dto.CommitteeMemberSummary;
 import com.fris.begems.committee.dto.CommitteeSummary;
 import com.fris.begems.committee.dto.CreateCommitteeRequest;
 import com.fris.begems.committee.dto.DirectorCommitteeMembership;
+import com.fris.begems.committee.dto.UpdateCommitteeRequest;
 import com.fris.begems.common.ApiException;
 import com.fris.begems.director.Director;
 import com.fris.begems.director.DirectorRepository;
+import com.fris.begems.evaluation.EvaluationRepository;
 import com.fris.begems.security.AppUserPrincipal;
 import java.util.Comparator;
 import java.util.List;
@@ -26,14 +28,16 @@ public class CommitteeService {
     private final CommitteeMemberRepository committeeMemberRepository;
     private final BoardRepository boardRepository;
     private final DirectorRepository directorRepository;
+    private final EvaluationRepository evaluationRepository;
 
     public CommitteeService(CommitteeRepository committeeRepository,
             CommitteeMemberRepository committeeMemberRepository, BoardRepository boardRepository,
-            DirectorRepository directorRepository) {
+            DirectorRepository directorRepository, EvaluationRepository evaluationRepository) {
         this.committeeRepository = committeeRepository;
         this.committeeMemberRepository = committeeMemberRepository;
         this.boardRepository = boardRepository;
         this.directorRepository = directorRepository;
+        this.evaluationRepository = evaluationRepository;
     }
 
     public List<CommitteeSummary> listForBoard(AppUserPrincipal principal, UUID boardId) {
@@ -104,6 +108,31 @@ public class CommitteeService {
         committeeMemberRepository.delete(membership);
         committeeMemberRepository.flush();
         return CommitteeSummary.from(committee, membersOf(committeeId));
+    }
+
+    @Transactional
+    public CommitteeSummary update(AppUserPrincipal principal, UUID committeeId, UpdateCommitteeRequest request) {
+        Committee committee = requireCommittee(principal, committeeId);
+        String name = request.name().trim();
+        if (committeeRepository.existsByBoardIdAndNameIgnoreCaseAndIdNot(committee.getBoardId(), name, committeeId)) {
+            throw ApiException.conflict("A committee with this name already exists");
+        }
+        committee.setName(name);
+        committee.setMeetingFrequency(request.meetingFrequency());
+        committee.setMandate(request.mandate());
+        committeeRepository.save(committee);
+        return CommitteeSummary.from(committee, membersOf(committeeId));
+    }
+
+    @Transactional
+    public void delete(AppUserPrincipal principal, UUID committeeId) {
+        Committee committee = requireCommittee(principal, committeeId);
+        if (evaluationRepository.existsBySubjectCommitteeId(committeeId)) {
+            throw ApiException.conflict(
+                    "This committee is part of an evaluation, so it can't be deleted. Edit its details instead.");
+        }
+        committeeMemberRepository.deleteAll(committeeMemberRepository.findByCommitteeId(committeeId));
+        committeeRepository.delete(committee);
     }
 
     public List<DirectorCommitteeMembership> membershipsForDirector(UUID directorId) {

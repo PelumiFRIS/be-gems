@@ -58,6 +58,10 @@ public class Evaluation {
     @Column(name = "close_date")
     private LocalDate closeDate;
 
+    /** The deadline respondents are asked to submit by; set or changed by the Company Secretary. */
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
     /** Board evaluations only, from scoring onwards. */
     @Enumerated(EnumType.STRING)
     @Column(name = "report_stage")

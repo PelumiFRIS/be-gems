@@ -4,6 +4,7 @@ import type {
   CreateEvaluationPayload,
   EvaluationDetail,
   EvaluationSummary,
+  QuestionSummary,
   ReminderResult,
 } from "./types";
 
@@ -24,6 +25,23 @@ export async function createEvaluation(payload: CreateEvaluationPayload): Promis
 
 export async function addRespondent(evaluationId: string, payload: AddRespondentPayload): Promise<EvaluationDetail> {
   const { data } = await apiClient.post<EvaluationDetail>(`/api/evaluations/${evaluationId}/respondents`, payload);
+  return data;
+}
+
+export async function removeRespondent(evaluationId: string, directorId: string): Promise<EvaluationDetail> {
+  const { data } = await apiClient.delete<EvaluationDetail>(
+    `/api/evaluations/${evaluationId}/respondents/${directorId}`,
+  );
+  return data;
+}
+
+export async function getEvaluationQuestions(evaluationId: string): Promise<QuestionSummary[]> {
+  const { data } = await apiClient.get<QuestionSummary[]>(`/api/evaluations/${evaluationId}/questions`);
+  return data;
+}
+
+export async function setEvaluationDueDate(evaluationId: string, dueDate: string | null): Promise<EvaluationSummary> {
+  const { data } = await apiClient.put<EvaluationSummary>(`/api/evaluations/${evaluationId}/due-date`, { dueDate });
   return data;
 }
 

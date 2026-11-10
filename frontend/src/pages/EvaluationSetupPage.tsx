@@ -6,10 +6,13 @@ import {
   addRespondent,
   closeEvaluation,
   getEvaluation,
+  getEvaluationQuestions,
   launchEvaluation,
+  removeRespondent,
   sendEvaluationReminders,
+  setEvaluationDueDate,
 } from "../api/evaluations";
-import type { ConfidentialityMode, DirectorSummary, EvaluationDetail } from "../api/types";
+import type { ConfidentialityMode, DirectorSummary, EvaluationDetail, QuestionSummary } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { evaluationTitle } from "../constants/evaluations";
@@ -33,12 +36,19 @@ export function EvaluationSetupPage() {
 
   const [respondentDirectorId, setRespondentDirectorId] = useState("");
   const [confidentialityMode, setConfidentialityMode] = useState<ConfidentialityMode>("CONFIDENTIAL");
+  const [removingDirectorId, setRemovingDirectorId] = useState<string | null>(null);
+  const [dueDate, setDueDate] = useState("");
+  const [savingDueDate, setSavingDueDate] = useState(false);
+  const [questions, setQuestions] = useState<QuestionSummary[] | null>(null);
+  const [showSurvey, setShowSurvey] = useState(false);
+  const [loadingSurvey, setLoadingSurvey] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     getEvaluation(id)
       .then(async (d) => {
         setDetail(d);
+        setDueDate(d.evaluation.dueDate ?? "");
         const directorList = await listDirectors(d.evaluation.boardId);
         setDirectors(directorList);
       })
@@ -60,6 +70,49 @@ export function EvaluationSetupPage() {
       setRespondentDirectorId("");
     } catch (err) {
       setError(extractErrorMessage(err));
+    }
+  }
+
+  async function handleRemoveRespondent(directorId: string) {
+    if (!id || removingDirectorId) return;
+    setError(null);
+    setRemovingDirectorId(directorId);
+    try {
+      const updated = await removeRespondent(id, directorId);
+      setDetail(updated);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setRemovingDirectorId(null);
+    }
+  }
+
+  async function handleSaveDueDate() {
+    if (!id) return;
+    setError(null);
+    setSavingDueDate(true);
+    try {
+      const evaluation = await setEvaluationDueDate(id, dueDate || null);
+      setDetail((prev) => (prev ? { ...prev, evaluation } : prev));
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSavingDueDate(false);
+    }
+  }
+
+  async function handleToggleSurvey() {
+    if (!id) return;
+    setShowSurvey((prev) => !prev);
+    if (questions === null) {
+      setLoadingSurvey(true);
+      try {
+        setQuestions(await getEvaluationQuestions(id));
+      } catch (err) {
+        setError(extractErrorMessage(err));
+      } finally {
+        setLoadingSurvey(false);
+      }
     }
   }
 
@@ -137,18 +190,63 @@ export function EvaluationSetupPage() {
               </h2>
               <p className="table-hint">Status: {detail.evaluation.status}</p>
 
+              {canManage && (detail.evaluation.status === "DRAFT" || detail.evaluation.status === "LAUNCHED") && (
+                <div className="add-form">
+                  <label>
+                    Response deadline
+                    <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                  </label>
+                  <button type="button" onClick={handleSaveDueDate} disabled={savingDueDate}>
+                    {savingDueDate ? "Saving..." : "Save deadline"}
+                  </button>
+                </div>
+              )}
+              {!canManage && detail.evaluation.dueDate && (
+                <p className="table-hint">Respondents are asked to submit by {detail.evaluation.dueDate}.</p>
+              )}
+
               <h3>Respondents</h3>
               <ul className="simple-list">
                 {detail.respondents.map((r) => (
                   <li key={r.id}>
                     {r.directorName} &mdash; {r.confidentialityMode}
                     <span className="table-hint">{r.status}</span>
+                    {canManage && r.status !== "SUBMITTED" && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => handleRemoveRespondent(r.directorId)}
+                        disabled={removingDirectorId === r.directorId}
+                      >
+                        {removingDirectorId === r.directorId ? "Uninviting..." : "Uninvite"}
+                      </button>
+                    )}
                   </li>
                 ))}
                 {detail.respondents.length === 0 && <li>No respondents yet.</li>}
               </ul>
 
-              {canManage && detail.evaluation.status === "DRAFT" && (
+              <button type="button" className="secondary" onClick={handleToggleSurvey}>
+                {showSurvey ? "Hide survey preview" : "Preview survey"}
+              </button>
+              {showSurvey && (
+                <div className="dashboard-section">
+                  {loadingSurvey && <p>Loading survey...</p>}
+                  {!loadingSurvey && questions && questions.length === 0 && <p className="table-hint">No questions found.</p>}
+                  {!loadingSurvey && questions && questions.length > 0 && (
+                    <ol className="simple-list">
+                      {questions.map((q) => (
+                        <li key={q.id}>
+                          {q.text}
+                          {q.mandatory && <span className="table-hint"> (required)</span>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
+
+              {canManage && (detail.evaluation.status === "DRAFT" || detail.evaluation.status === "LAUNCHED") && (
                 <form className="add-form" onSubmit={handleAddRespondent}>
                   <label>
                     Director

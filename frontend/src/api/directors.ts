@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import type {
+  BulkUploadDirectorsResult,
   CreateDirectorPayload,
   DirectorCvSummary,
   DirectorDetail,
@@ -30,6 +31,28 @@ export async function updateDirector(directorId: string, payload: DirectorProfil
 
 export async function deleteDirector(directorId: string): Promise<void> {
   await apiClient.delete(`/api/directors/${directorId}`);
+}
+
+export async function bulkUploadDirectors(boardId: string, file: File): Promise<BulkUploadDirectorsResult> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await apiClient.post<BulkUploadDirectorsResult>("/api/directors/bulk-upload", formData, {
+    params: { boardId },
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function downloadDirectorBulkUploadTemplate(): Promise<void> {
+  const { data } = await apiClient.get<Blob>("/api/directors/bulk-upload/template", { responseType: "blob" });
+  const url = window.URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "director-upload-template.xlsx";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
 }
 
 export async function inviteDirector(directorId: string): Promise<InviteDirectorResponse> {

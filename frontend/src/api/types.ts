@@ -84,6 +84,16 @@ export interface InviteDirectorResponse {
   temporaryPassword: string;
 }
 
+export interface BulkUploadRowError {
+  row: number;
+  message: string;
+}
+
+export interface BulkUploadDirectorsResult {
+  created: DirectorSummary[];
+  errors: BulkUploadRowError[];
+}
+
 export interface DirectorProfilePayload {
   name: string;
   email: string;
@@ -168,6 +178,7 @@ export type ResponseType = "RATING_1_5" | "YES_NO" | "YES_NO_PARTIALLY" | "NARRA
 export interface EvaluationSummary {
   id: string;
   boardId: string;
+  frameworkId: string;
   evaluationType: EvaluationType;
   subjectDirectorId: string | null;
   subjectDirectorName: string | null;
@@ -175,6 +186,8 @@ export interface EvaluationSummary {
   status: EvaluationStatus;
   startDate: string | null;
   closeDate: string | null;
+  /** The deadline respondents are asked to submit by. */
+  dueDate: string | null;
   /** Board evaluations only, from scoring onwards. */
   reportStage: ReportStage | null;
   subjectCommitteeId: string | null;
@@ -247,6 +260,8 @@ export interface CreateEvaluationPayload {
   subjectDirectorId?: string;
   subjectCommitteeId?: string;
   year: number;
+  /** Overrides the organisation's default framework for this evaluation only. */
+  frameworkId?: string;
 }
 
 export interface RespondentSummary {
@@ -266,6 +281,14 @@ export interface EvaluationDetail {
 export interface AddRespondentPayload {
   directorId: string;
   confidentialityMode: ConfidentialityMode;
+}
+
+export interface QuestionSummary {
+  id: string;
+  dimensionId: string;
+  text: string;
+  responseType: ResponseType;
+  mandatory: boolean;
 }
 
 export interface QuestionWithAnswer {

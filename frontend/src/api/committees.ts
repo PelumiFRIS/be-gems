@@ -27,3 +27,15 @@ export async function removeCommitteeMember(committeeId: string, directorId: str
   const { data } = await apiClient.delete<CommitteeSummary>(`/api/committees/${committeeId}/members/${directorId}`);
   return data;
 }
+
+export async function updateCommittee(
+  committeeId: string,
+  payload: { name: string; meetingFrequency?: string; mandate?: string },
+): Promise<CommitteeSummary> {
+  const { data } = await apiClient.put<CommitteeSummary>(`/api/committees/${committeeId}`, payload);
+  return data;
+}
+
+export async function deleteCommittee(committeeId: string): Promise<void> {
+  await apiClient.delete(`/api/committees/${committeeId}`);
+}

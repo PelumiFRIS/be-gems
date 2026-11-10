@@ -1,5 +1,6 @@
 package com.fris.begems.director;
 
+import com.fris.begems.director.dto.BulkUploadDirectorsResult;
 import com.fris.begems.director.dto.CreateDirectorRequest;
 import com.fris.begems.director.dto.DirectorCvSummary;
 import com.fris.begems.director.dto.DirectorDetail;
@@ -55,6 +56,24 @@ public class DirectorController {
     public ResponseEntity<DirectorSummary> create(@AuthenticationPrincipal AppUserPrincipal principal,
             @Valid @RequestBody CreateDirectorRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(directorService.create(principal, request));
+    }
+
+    @PostMapping("/bulk-upload")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN', 'COMPANY_SECRETARY')")
+    public BulkUploadDirectorsResult bulkUpload(@AuthenticationPrincipal AppUserPrincipal principal,
+            @RequestParam UUID boardId, @RequestParam("file") MultipartFile file) {
+        return directorService.bulkUpload(principal, boardId, file);
+    }
+
+    @GetMapping("/bulk-upload/template")
+    public ResponseEntity<byte[]> bulkUploadTemplate() {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename("director-upload-template.xlsx", StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(directorService.bulkUploadTemplate());
     }
 
     @PutMapping("/{id}")

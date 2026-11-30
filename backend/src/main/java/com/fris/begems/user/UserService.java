@@ -71,8 +71,8 @@ public class UserService {
     public CreatedUserResponse createUser(AppUserPrincipal principal, CreateUserRequest request) {
         requireAssignable(request.role());
         String email = request.email().trim();
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw ApiException.conflict("An account with this email already exists");
+        if (userRepository.existsByOrganizationIdAndEmailIgnoreCase(principal.getOrganizationId(), email)) {
+            throw ApiException.conflict("An account with this email already exists in your organisation");
         }
         String temporaryPassword = temporaryPasswordGenerator.generate();
         User user = User.create(principal.getOrganizationId(), email, passwordEncoder.encode(temporaryPassword),

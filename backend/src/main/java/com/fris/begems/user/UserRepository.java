@@ -7,9 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
-    Optional<User> findByEmailIgnoreCase(String email);
+    /** Can return more than one row: the same email may own a separate account in each organization. */
+    List<User> findAllByEmailIgnoreCase(String email);
 
-    boolean existsByEmailIgnoreCase(String email);
+    boolean existsByOrganizationIdAndEmailIgnoreCase(UUID organizationId, String email);
 
     List<User> findByOrganizationId(UUID organizationId);
 

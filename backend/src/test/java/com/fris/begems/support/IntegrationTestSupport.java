@@ -76,7 +76,7 @@ public abstract class IntegrationTestSupport {
 
     protected AuthResponse login(String email, String password) {
         ResponseEntity<AuthResponse> loginResponse = restTemplate.postForEntity(
-                "/api/auth/login", new LoginRequest(email, password), AuthResponse.class);
+                "/api/auth/login", new LoginRequest(email, password, null), AuthResponse.class);
         assertThat(loginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         return loginResponse.getBody();
     }
@@ -120,7 +120,8 @@ public abstract class IntegrationTestSupport {
         assertThat(inviteResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         ResponseEntity<AuthResponse> loginResponse = restTemplate.postForEntity("/api/auth/login",
-                new LoginRequest(director.email(), inviteResponse.getBody().temporaryPassword()), AuthResponse.class);
+                new LoginRequest(director.email(), inviteResponse.getBody().temporaryPassword(), null),
+                AuthResponse.class);
         assertThat(loginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         return loginResponse.getBody();
     }

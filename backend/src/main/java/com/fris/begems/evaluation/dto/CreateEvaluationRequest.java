@@ -21,4 +21,9 @@ public record CreateEvaluationRequest(
     public CreateEvaluationRequest(UUID boardId, EvaluationType evaluationType, UUID subjectDirectorId, int year) {
         this(boardId, evaluationType, subjectDirectorId, year, null, null);
     }
+
+    public CreateEvaluationRequest(UUID boardId, EvaluationType evaluationType, UUID subjectDirectorId, int year,
+            UUID subjectCommitteeId) {
+        this(boardId, evaluationType, subjectDirectorId, year, subjectCommitteeId, null);
+    }
 }

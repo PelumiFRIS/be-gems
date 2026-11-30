@@ -30,14 +30,26 @@ export interface TemporaryPasswordResponse {
   temporaryPassword: string;
 }
 
+export interface OrganizationChoice {
+  organizationId: string;
+  organizationName: string;
+}
+
+/**
+ * The same email can own a separate account in more than one organisation. If login can't tell
+ * which one you mean, `accessToken`/`user` are absent and `organizations` lists the choices —
+ * resubmit the login with one of those ids as `organizationId`.
+ */
 export interface AuthResponse {
-  accessToken: string;
-  user: UserSummary;
+  accessToken: string | null;
+  user: UserSummary | null;
+  organizations: OrganizationChoice[] | null;
 }
 
 export interface LoginPayload {
   email: string;
   password: string;
+  organizationId?: string;
 }
 
 export interface SignupPayload {

@@ -188,7 +188,7 @@ public class DirectorService {
         }
 
         if (director.getUserId() != null) {
-            syncPortalAccount(director.getUserId(), request.name().trim(), newEmail);
+            syncPortalAccount(principal.getOrganizationId(), director.getUserId(), request.name().trim(), newEmail);
         }
 
         director.applyProfile(request);
@@ -286,8 +286,9 @@ public class DirectorService {
         if (director.getEmail() == null || director.getEmail().isBlank()) {
             throw ApiException.badRequest("This director needs an email address before they can be invited");
         }
-        if (userRepository.existsByEmailIgnoreCase(director.getEmail())) {
-            throw ApiException.conflict("An account with this email already exists");
+        if (userRepository.existsByOrganizationIdAndEmailIgnoreCase(principal.getOrganizationId(),
+                director.getEmail())) {
+            throw ApiException.conflict("An account with this email already exists in your organisation");
         }
 
         String temporaryPassword = temporaryPasswordGenerator.generate();
@@ -307,13 +308,14 @@ public class DirectorService {
     }
 
     /** The director's portal login is their email, so keep the account in step with the biodata. */
-    private void syncPortalAccount(UUID userId, String name, String email) {
+    private void syncPortalAccount(UUID organizationId, UUID userId, String name, String email) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             return;
         }
-        if (!user.getEmail().equalsIgnoreCase(email) && userRepository.existsByEmailIgnoreCase(email)) {
-            throw ApiException.conflict("Another account already uses this email");
+        if (!user.getEmail().equalsIgnoreCase(email)
+                && userRepository.existsByOrganizationIdAndEmailIgnoreCase(organizationId, email)) {
+            throw ApiException.conflict("Another account in your organisation already uses this email");
         }
         String[] nameParts = splitName(name);
         user.setEmail(email);

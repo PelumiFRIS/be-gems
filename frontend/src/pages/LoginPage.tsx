@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { extractErrorMessage, SESSION_EXPIRED_KEY } from "../api/client";
+import type { OrganizationChoice } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { AuthShowcase } from "../components/AuthShowcase";
 import { PasswordInput } from "../components/PasswordInput";
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [organizationChoices, setOrganizationChoices] = useState<OrganizationChoice[] | null>(null);
   const [sessionExpired] = useState(() => {
     const expired = sessionStorage.getItem(SESSION_EXPIRED_KEY) === "1";
     if (expired) sessionStorage.removeItem(SESSION_EXPIRED_KEY);
@@ -24,13 +26,67 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login({ email, password });
+      const choices = await login({ email, password });
+      if (choices) {
+        setOrganizationChoices(choices);
+        return;
+      }
       navigate("/dashboard");
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleChooseOrganization(organizationId: string) {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login({ email, password, organizationId });
+      navigate("/dashboard");
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (organizationChoices) {
+    return (
+      <div className="auth-page">
+        <AuthShowcase />
+        <div className="auth-form-panel">
+          <div className="auth-card">
+            <img src={frisLogoNavy} alt="First Registrars" className="auth-logo" />
+            <p className="auth-eyebrow">BE-GEMS</p>
+            <h1>Choose your organisation</h1>
+            <p className="auth-subtitle">This email is used in more than one organisation. Which one is this?</p>
+
+            {error && <p className="form-error">{error}</p>}
+
+            <div className="simple-list">
+              {organizationChoices.map((choice) => (
+                <button
+                  key={choice.organizationId}
+                  type="button"
+                  className="secondary"
+                  style={{ width: "100%", marginBottom: "8px" }}
+                  disabled={submitting}
+                  onClick={() => handleChooseOrganization(choice.organizationId)}
+                >
+                  {choice.organizationName}
+                </button>
+              ))}
+            </div>
+
+            <button type="button" className="link-button" onClick={() => setOrganizationChoices(null)}>
+              Back
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

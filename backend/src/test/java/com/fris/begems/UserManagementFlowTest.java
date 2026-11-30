@@ -141,8 +141,8 @@ class UserManagementFlowTest extends IntegrationTestSupport {
     }
 
     private HttpStatus loginStatus(String email, String password) {
-        return HttpStatus.valueOf(restTemplate.postForEntity("/api/auth/login", new LoginRequest(email, password),
-                String.class).getStatusCode().value());
+        return HttpStatus.valueOf(restTemplate.postForEntity("/api/auth/login",
+                new LoginRequest(email, password, null), String.class).getStatusCode().value());
     }
 
     private HttpStatus statusOf(String url, HttpMethod method, String token, Object body) {

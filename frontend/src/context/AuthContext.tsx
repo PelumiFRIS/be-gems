@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { fetchCurrentUser, login as loginRequest, signup as signupRequest } from "../api/auth";
 import { TOKEN_STORAGE_KEY } from "../api/client";
-import type { LoginPayload, SignupPayload, UserSummary } from "../api/types";
+import type { LoginPayload, OrganizationChoice, SignupPayload, UserSummary } from "../api/types";
 
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
+  /** Resolves to the organisation choices when the email matches more than one account. */
+  login: (payload: LoginPayload) => Promise<OrganizationChoice[] | void>;
   signup: (payload: SignupPayload) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -32,13 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     const response = await loginRequest(payload);
-    localStorage.setItem(TOKEN_STORAGE_KEY, response.accessToken);
+    if (response.organizations) {
+      return response.organizations;
+    }
+    localStorage.setItem(TOKEN_STORAGE_KEY, response.accessToken as string);
     setUser(response.user);
   }, []);
 
   const signup = useCallback(async (payload: SignupPayload) => {
     const response = await signupRequest(payload);
-    localStorage.setItem(TOKEN_STORAGE_KEY, response.accessToken);
+    localStorage.setItem(TOKEN_STORAGE_KEY, response.accessToken as string);
     setUser(response.user);
   }, []);
 

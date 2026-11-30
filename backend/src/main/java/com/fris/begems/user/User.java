@@ -13,6 +13,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** Email is unique per organization (enforced by a DB constraint, see V16), not globally — the
+ * same person's email can own a separate account in a different organization. */
 @Entity
 @Table(name = "users")
 @Getter
@@ -27,7 +29,7 @@ public class User {
     @Column(name = "organization_id", nullable = false)
     private UUID organizationId;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
 
     @Column(name = "password_hash", nullable = false)

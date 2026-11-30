@@ -6,6 +6,7 @@ import com.fris.begems.auth.dto.AuthResponse;
 import com.fris.begems.auth.dto.LoginRequest;
 import com.fris.begems.support.IntegrationTestSupport;
 import com.fris.begems.user.dto.UserSummary;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -22,7 +23,7 @@ class SignupAndLoginFlowTest extends IntegrationTestSupport {
         assertThat(signup.user().organizationName()).isEqualTo("Gateway Mortgage Bank");
 
         ResponseEntity<AuthResponse> login = restTemplate.postForEntity(
-                "/api/auth/login", new LoginRequest(email, "password123"), AuthResponse.class);
+                "/api/auth/login", new LoginRequest(email, "password123", null), AuthResponse.class);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(login.getBody().accessToken()).isNotBlank();
 
@@ -33,16 +34,32 @@ class SignupAndLoginFlowTest extends IntegrationTestSupport {
     }
 
     @Test
-    void signupRejectsADuplicateEmail() {
+    void sameEmailCanOwnASeparateAccountInASecondOrganization() {
         String email = uniqueEmail();
-        signup(email, "First Org");
+        AuthResponse firstOrg = signup(email, "First Org");
 
-        ResponseEntity<String> secondSignup = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> secondSignup = restTemplate.postForEntity(
                 "/api/organizations/signup",
                 new com.fris.begems.organization.dto.OrganizationSignupRequest(
                         "Second Org", "Bola", "Admin", email, "password123"),
-                String.class);
-        assertThat(secondSignup.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                AuthResponse.class);
+        assertThat(secondSignup.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(secondSignup.getBody().user().organizationName()).isEqualTo("Second Org");
+
+        // Same email, same password, two different organizations: login can't resolve to one
+        // account on its own, so it hands back the choices instead of a token.
+        ResponseEntity<AuthResponse> ambiguousLogin = restTemplate.postForEntity(
+                "/api/auth/login", new LoginRequest(email, "password123", null), AuthResponse.class);
+        assertThat(ambiguousLogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ambiguousLogin.getBody().accessToken()).isNull();
+        assertThat(ambiguousLogin.getBody().organizations()).hasSize(2);
+
+        UUID firstOrgId = firstOrg.user().organizationId();
+        ResponseEntity<AuthResponse> resolvedLogin = restTemplate.postForEntity(
+                "/api/auth/login", new LoginRequest(email, "password123", firstOrgId), AuthResponse.class);
+        assertThat(resolvedLogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resolvedLogin.getBody().accessToken()).isNotBlank();
+        assertThat(resolvedLogin.getBody().user().organizationName()).isEqualTo("First Org");
     }
 
     @Test
@@ -51,7 +68,7 @@ class SignupAndLoginFlowTest extends IntegrationTestSupport {
         signup(email, "An Org");
 
         ResponseEntity<String> login = restTemplate.postForEntity(
-                "/api/auth/login", new LoginRequest(email, "wrong-password"), String.class);
+                "/api/auth/login", new LoginRequest(email, "wrong-password", null), String.class);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }

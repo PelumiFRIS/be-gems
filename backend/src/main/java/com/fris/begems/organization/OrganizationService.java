@@ -4,7 +4,6 @@ import com.fris.begems.audit.AuditAction;
 import com.fris.begems.audit.AuditEntityType;
 import com.fris.begems.audit.AuditLogService;
 import com.fris.begems.auth.dto.AuthResponse;
-import com.fris.begems.common.ApiException;
 import com.fris.begems.organization.dto.OrganizationSignupRequest;
 import com.fris.begems.security.AppUserPrincipal;
 import com.fris.begems.security.JwtService;
@@ -36,10 +35,6 @@ public class OrganizationService {
 
     @Transactional
     public AuthResponse signup(OrganizationSignupRequest request) {
-        if (userRepository.existsByEmailIgnoreCase(request.adminEmail())) {
-            throw ApiException.conflict("An account with this email already exists");
-        }
-
         Organization organization = Organization.create(request.organizationName());
         organizationRepository.save(organization);
 
@@ -58,6 +53,6 @@ public class OrganizationService {
                 "Created organization \"" + organization.getName() + "\" and admin account");
 
         String token = jwtService.issueToken(admin.getId(), organization.getId(), admin.getEmail(), admin.getRole());
-        return new AuthResponse(token, UserSummary.from(admin, organization.getName()));
+        return AuthResponse.signedIn(token, UserSummary.from(admin, organization.getName()));
     }
 }

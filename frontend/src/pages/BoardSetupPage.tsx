@@ -111,8 +111,8 @@ export function BoardSetupPage() {
     try {
       const updated = await updateCommittee(committee.id, {
         name: editingCommitteeName.trim(),
-        meetingFrequency: committee.meetingFrequency,
-        mandate: committee.mandate,
+        meetingFrequency: committee.meetingFrequency ?? undefined,
+        mandate: committee.mandate ?? undefined,
       });
       setCommittees((prev) => prev.map((c) => (c.id === committee.id ? updated : c)));
       setEditingCommitteeId(null);

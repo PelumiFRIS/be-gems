@@ -33,6 +33,28 @@
   --radius-lg: 16px;
 }
 
+/* Dark theme — scoped to the authenticated app shell only; the sidebar is always navy
+   and the public login/signup pages always stay light. */
+body[data-theme="dark"] .app-shell {
+  --primary-light: #4a90d9;
+  --accent-light: #e9cc84;
+  --surface: #1b2635;
+  --background: #10151f;
+  --background-alt: #1f2a3b;
+  --border: #2b3a4f;
+  --border-strong: #3d5066;
+  --text: #e7ebf2;
+  --text-muted: #9aa8bc;
+  --text-faint: #6d7c91;
+  --danger-bg: #3a211f;
+  --success-bg: #163828;
+  --warning-bg: #3a2c12;
+  --info-bg: #182d42;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -447,29 +469,26 @@ label {
 
 .sidebar-collapse-toggle {
   position: absolute;
-  top: 28px;
-  right: -12px;
-  width: 24px;
-  height: 24px;
+  top: 24px;
+  right: -14px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #2c2308;
-  border: 2px solid var(--primary-dark);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   z-index: 1;
 }
 
-.sidebar-collapse-toggle svg {
-  width: 13px;
-  height: 13px;
-  transition: transform 150ms ease;
-}
-
-.sidebar-collapsed .sidebar-collapse-toggle svg {
-  transform: rotate(180deg);
+button.sidebar-collapse-toggle:hover {
+  color: var(--primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .sidebar-collapsed {
@@ -705,6 +724,62 @@ button.notification-bell-button {
   text-align: center;
 }
 
+.theme-toggle {
+  position: relative;
+}
+
+button.theme-toggle-button {
+  padding: 6px 9px;
+  line-height: 0;
+}
+
+.theme-toggle-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 150px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  padding: 6px;
+}
+
+button.theme-toggle-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 13.5px;
+  border-radius: var(--radius-sm);
+}
+
+button.theme-toggle-option:hover:not(:disabled) {
+  background: var(--background-alt);
+  box-shadow: none;
+}
+
+button.theme-toggle-option.selected {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.theme-toggle-option span {
+  flex: 1;
+  text-align: left;
+}
+
+.theme-toggle-check {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
 .notification-panel {
   position: absolute;
   top: calc(100% + 8px);
@@ -857,6 +932,7 @@ button.notification-item.unread::before {
 .key-reveal {
   border-color: var(--accent);
   background: #fdf7ea;
+  color: #2c2308;
 }
 
 .key-reveal code {
@@ -1661,22 +1737,27 @@ button.link-button.danger-link {
 
 .skills-cell.rating-1 {
   background: #fbeae9;
+  color: #17212e;
 }
 
 .skills-cell.rating-2 {
   background: #fdf1de;
+  color: #17212e;
 }
 
 .skills-cell.rating-3 {
   background: #eef1f6;
+  color: #17212e;
 }
 
 .skills-cell.rating-4 {
   background: #dcefe4;
+  color: #17212e;
 }
 
 .skills-cell.rating-5 {
   background: #bfe3cd;
+  color: #17212e;
 }
 
 .skills-gap-list {

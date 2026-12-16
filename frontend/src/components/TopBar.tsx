@@ -3,6 +3,7 @@ import { roleLabel } from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
 import { LogoutIcon } from "./icons";
 import { NotificationBell } from "./NotificationBell";
+import { ThemeToggle } from "./ThemeToggle";
 import { initials } from "../utils/initials";
 
 export function TopBar() {
@@ -28,6 +29,7 @@ export function TopBar() {
         </div>
       </div>
       <div className="topbar-actions">
+        <ThemeToggle />
         <NotificationBell />
         <button type="button" className="secondary small" onClick={handleSignOut}>
           <LogoutIcon width={15} height={15} /> Sign out

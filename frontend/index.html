@@ -6,6 +6,13 @@
     <title>BE-GEMS | First Registrars</title>
   </head>
   <body>
+    <script>
+      (function () {
+        var mode = localStorage.getItem("be-gems:theme") || "system";
+        var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.body.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

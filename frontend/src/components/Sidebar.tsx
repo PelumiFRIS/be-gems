@@ -7,12 +7,12 @@ import {
   ActionsIcon,
   BenchmarkIcon,
   BoardIcon,
-  ChevronLeftIcon,
   DashboardIcon,
   DirectorsIcon,
   EvaluationsIcon,
   KeyIcon,
   MyEvaluationsIcon,
+  PanelIcon,
   ReportIcon,
   SkillsIcon,
 } from "./icons";
@@ -41,7 +41,7 @@ export function Sidebar() {
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       >
-        <ChevronLeftIcon />
+        <PanelIcon width={15} height={15} />
       </button>
       <div className="sidebar-brand">
         <img src={frisLogoWhite} alt="First Registrars" className="sidebar-brand-logo" />

@@ -8,6 +8,7 @@ import com.fris.begems.evaluation.EvaluationRespondent;
 import com.fris.begems.framework.EvaluationType;
 import com.fris.begems.notification.dto.NotificationSummary;
 import com.fris.begems.notification.email.EmailMessage;
+import com.fris.begems.notification.email.EmailTemplate;
 import com.fris.begems.organization.Organization;
 import com.fris.begems.organization.OrganizationRepository;
 import com.fris.begems.security.AppUserPrincipal;
@@ -269,7 +270,8 @@ public class NotificationService {
     private void email(User user, String subject, String text) {
         eventPublisher.publishEvent(new EmailMessage(user.getEmail(),
                 user.getFirstName() + " " + user.getLastName(), subject,
-                text + "\n\nBest regards,\nBE-GEMS\n\nThis is an automated message; please do not reply."));
+                text + "\n\nBest regards,\nBE-GEMS\n\nThis is an automated message; please do not reply.",
+                EmailTemplate.render(subject, text)));
     }
 
     private boolean isActive(User user) {

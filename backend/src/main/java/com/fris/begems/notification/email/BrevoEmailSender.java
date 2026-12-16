@@ -1,6 +1,7 @@
 package com.fris.begems.notification.email;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -38,11 +39,14 @@ public class BrevoEmailSender implements EmailSender {
         Map<String, Object> recipient = message.toName() == null
                 ? Map.of("email", message.toAddress())
                 : Map.of("email", message.toAddress(), "name", message.toName());
-        Map<String, Object> payload = Map.of(
+        Map<String, Object> payload = new HashMap<>(Map.of(
                 "sender", Map.of("email", fromAddress, "name", fromName),
                 "to", List.of(recipient),
                 "subject", message.subject(),
-                "textContent", message.text());
+                "textContent", message.text()));
+        if (message.html() != null) {
+            payload.put("htmlContent", message.html());
+        }
         restClient.post()
                 .uri("/v3/smtp/email")
                 .contentType(MediaType.APPLICATION_JSON)

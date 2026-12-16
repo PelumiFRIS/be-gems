@@ -1,6 +1,7 @@
 package com.fris.begems.notification.email;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -36,11 +37,14 @@ public class ResendEmailSender implements EmailSender {
 
     @Override
     public void send(EmailMessage message) {
-        Map<String, Object> payload = Map.of(
+        Map<String, Object> payload = new HashMap<>(Map.of(
                 "from", fromName + " <" + fromAddress + ">",
                 "to", List.of(message.toAddress()),
                 "subject", message.subject(),
-                "text", message.text());
+                "text", message.text()));
+        if (message.html() != null) {
+            payload.put("html", message.html());
+        }
         restClient.post()
                 .uri("/emails")
                 .contentType(MediaType.APPLICATION_JSON)

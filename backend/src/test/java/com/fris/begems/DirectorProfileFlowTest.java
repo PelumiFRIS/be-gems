@@ -14,6 +14,7 @@ import com.fris.begems.director.dto.CreateDirectorRequest;
 import com.fris.begems.director.dto.DirectorCvSummary;
 import com.fris.begems.director.dto.DirectorDetail;
 import com.fris.begems.director.dto.DirectorSummary;
+import com.fris.begems.director.dto.InviteDirectorResponse;
 import com.fris.begems.director.dto.UpdateDirectorRequest;
 import com.fris.begems.evaluation.ConfidentialityMode;
 import com.fris.begems.evaluation.dto.AddRespondentRequest;
@@ -221,6 +222,38 @@ class DirectorProfileFlowTest extends IntegrationTestSupport {
         ResponseEntity<UserSummary> me = restTemplate.exchange("/api/users/me", HttpMethod.GET,
                 authedRequest(directorLogin.accessToken()), UserSummary.class);
         assertThat(me.getBody().email()).isEqualTo(newEmail);
+    }
+
+    @Test
+    void invitingADirectorWhoAlreadyHasAPortalLoginLinksItInsteadOfBlocking() {
+        // Reproduces a real production report: the Company Secretary is also a Board director and
+        // needs to complete her own self-assessment, under the same email as her admin account.
+        AuthResponse admin = signup(uniqueEmail(), "Dual Role Org");
+        BoardSummary board = createBoard(admin.accessToken(), "Board of Directors");
+
+        ResponseEntity<String> beforeLink = restTemplate.exchange("/api/my-evaluations", HttpMethod.GET,
+                authedRequest(admin.accessToken()), String.class);
+        assertThat(beforeLink.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        ResponseEntity<DirectorSummary> created = restTemplate.exchange("/api/directors", HttpMethod.POST,
+                authedRequest(admin.accessToken(), directorRequest(board.id(), "Admin Also A Director",
+                        admin.user().email(), DirectorClassification.NON_EXECUTIVE_DIRECTOR)),
+                DirectorSummary.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        UUID directorId = created.getBody().id();
+
+        ResponseEntity<InviteDirectorResponse> invite = restTemplate.exchange(
+                "/api/directors/" + directorId + "/invite", HttpMethod.POST, authedRequest(admin.accessToken()),
+                InviteDirectorResponse.class);
+        assertThat(invite.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(invite.getBody().email()).isEqualTo(admin.user().email());
+        assertThat(invite.getBody().temporaryPassword()).isNull();
+        assertThat(getDetail(admin.accessToken(), directorId).getBody().hasPortalAccess()).isTrue();
+
+        // The admin's existing login now sees their director profile too — no second account was created.
+        ResponseEntity<String> afterLink = restTemplate.exchange("/api/my-evaluations", HttpMethod.GET,
+                authedRequest(admin.accessToken()), String.class);
+        assertThat(afterLink.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test

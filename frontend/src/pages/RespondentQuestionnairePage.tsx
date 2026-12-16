@@ -1,17 +1,25 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { extractErrorMessage } from "../api/client";
-import { getMyQuestions, saveMyResponse, submitMyEvaluation } from "../api/responses";
-import type { QuestionWithAnswer } from "../api/types";
+import { getMyQuestions, listMyEvaluations, saveMyResponse, submitMyEvaluation } from "../api/responses";
+import type { MyEvaluationSummary, QuestionWithAnswer } from "../api/types";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 
 const RATING_OPTIONS = [1, 2, 3, 4, 5];
 
+const EVALUATION_TYPE_LABELS: Record<MyEvaluationSummary["evaluationType"], string> = {
+  BOARD: "Board Self-Assessment Questionnaire",
+  DIRECTOR_PEER: "Director Peer-to-Peer Evaluation Questionnaire",
+  COMMITTEE: "Committee Evaluation Questionnaire",
+  CHAIRMAN: "Chairman Evaluation Questionnaire",
+};
+
 export function RespondentQuestionnairePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [questions, setQuestions] = useState<QuestionWithAnswer[]>([]);
+  const [evaluation, setEvaluation] = useState<MyEvaluationSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -19,11 +27,20 @@ export function RespondentQuestionnairePage() {
 
   useEffect(() => {
     if (!id) return;
-    getMyQuestions(id)
-      .then(setQuestions)
+    Promise.all([getMyQuestions(id), listMyEvaluations()])
+      .then(([fetchedQuestions, evaluations]) => {
+        setQuestions(fetchedQuestions);
+        setEvaluation(evaluations.find((e) => e.evaluationId === id) ?? null);
+      })
       .catch((err) => setError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const pageTitle = evaluation
+    ? evaluation.subjectName
+      ? `${EVALUATION_TYPE_LABELS[evaluation.evaluationType]} — Evaluating ${evaluation.subjectName}`
+      : EVALUATION_TYPE_LABELS[evaluation.evaluationType]
+    : "Questionnaire";
 
   const answeredCount = questions.filter(
     (q) => q.ratingValue !== null || q.textValue !== null || q.numericValue !== null,
@@ -92,7 +109,7 @@ export function RespondentQuestionnairePage() {
       <main className="main-content">
         <TopBar />
         <div className="page-header">
-          <h1>Questionnaire</h1>
+          <h1>{pageTitle}</h1>
           <p>
             {answeredCount}/{questions.length} answered
           </p>

@@ -42,7 +42,11 @@ export function BoardSetupPage() {
   const [editingCommitteeName, setEditingCommitteeName] = useState("");
   const [confirmingDeleteCommitteeId, setConfirmingDeleteCommitteeId] = useState<string | null>(null);
   const [committeeError, setCommitteeError] = useState<string | null>(null);
-  const [revealedInvite, setRevealedInvite] = useState<{ name: string; email: string; password: string } | null>(
+  const [revealedInvite, setRevealedInvite] = useState<{
+    name: string;
+    email: string;
+    password: string | null;
+  } | null>(
     null,
   );
   const [uploading, setUploading] = useState(false);
@@ -210,12 +214,24 @@ export function BoardSetupPage() {
         {revealedInvite && (
           <section className="dashboard-section key-reveal">
             <h2>Portal login for {revealedInvite.name}</h2>
-            <p className="form-error">Copy this now &mdash; it won&apos;t be shown again. Share it with them directly.</p>
-            <p>
-              Email: <code>{revealedInvite.email}</code>
-              <br />
-              Temporary password: <code>{revealedInvite.password}</code>
-            </p>
+            {revealedInvite.password ? (
+              <>
+                <p className="form-error">
+                  Copy this now &mdash; it won&apos;t be shown again. Share it with them directly.
+                </p>
+                <p>
+                  Email: <code>{revealedInvite.email}</code>
+                  <br />
+                  Temporary password: <code>{revealedInvite.password}</code>
+                </p>
+              </>
+            ) : (
+              <p>
+                {revealedInvite.name} already had a portal login (<code>{revealedInvite.email}</code>) — it's now
+                linked to this director profile too. They can sign in with their existing password to see this
+                evaluation.
+              </p>
+            )}
             <button type="button" className="secondary small" onClick={() => setRevealedInvite(null)}>
               Done
             </button>

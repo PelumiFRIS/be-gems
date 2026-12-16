@@ -17,6 +17,7 @@ public class EmailConfig {
     @Bean
     public EmailSender emailSender(@Value("${app.mail.provider:log}") String provider,
             @Value("${app.mail.brevo-api-key:}") String brevoApiKey,
+            @Value("${app.mail.resend-api-key:}") String resendApiKey,
             @Value("${app.mail.from-address:}") String fromAddress,
             @Value("${app.mail.from-name:BE-GEMS}") String fromName,
             ObjectProvider<JavaMailSender> javaMailSender) {
@@ -29,6 +30,15 @@ public class EmailConfig {
                 }
                 log.info("Sending email through Brevo as {}", fromAddress);
                 return new BrevoEmailSender(brevoApiKey, fromAddress, fromName);
+            }
+            case "resend" -> {
+                if (resendApiKey.isBlank() || fromAddress.isBlank()) {
+                    log.warn("app.mail.provider=resend but RESEND_API_KEY or MAIL_FROM_ADDRESS is missing; "
+                            + "emails will only be logged");
+                    return new LoggingEmailSender();
+                }
+                log.info("Sending email through Resend as {}", fromAddress);
+                return new ResendEmailSender(resendApiKey, fromAddress, fromName);
             }
             case "smtp" -> {
                 JavaMailSender mailSender = javaMailSender.getIfAvailable();

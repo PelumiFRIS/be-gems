@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserSummary } from "../api/types";
 import { useAuth } from "../context/AuthContext";
-import { getMyQuestions, saveMyResponse, submitMyEvaluation } from "../api/responses";
+import { getMyQuestions, listMyEvaluations, saveMyResponse, submitMyEvaluation } from "../api/responses";
 import { RespondentQuestionnairePage } from "./RespondentQuestionnairePage";
 
 vi.mock("../context/AuthContext", () => ({
@@ -13,12 +13,14 @@ vi.mock("../context/AuthContext", () => ({
 
 vi.mock("../api/responses", () => ({
   getMyQuestions: vi.fn(),
+  listMyEvaluations: vi.fn(),
   saveMyResponse: vi.fn(),
   submitMyEvaluation: vi.fn(),
 }));
 
 const mockedUseAuth = vi.mocked(useAuth);
 const mockedGetMyQuestions = vi.mocked(getMyQuestions);
+const mockedListMyEvaluations = vi.mocked(listMyEvaluations);
 const mockedSaveMyResponse = vi.mocked(saveMyResponse);
 const mockedSubmitMyEvaluation = vi.mocked(submitMyEvaluation);
 
@@ -50,6 +52,7 @@ describe("RespondentQuestionnairePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({ user, loading: false } as unknown as ReturnType<typeof useAuth>);
+    mockedListMyEvaluations.mockResolvedValue([]);
   });
 
   it("shows a previously saved answer and lets the respondent resume", async () => {
@@ -77,6 +80,29 @@ describe("RespondentQuestionnairePage", () => {
 
     const otherButton = screen.getByRole("button", { name: "5" });
     expect(otherButton).toHaveClass("secondary");
+  });
+
+  it("shows the evaluation type and subject in the page title instead of a generic heading", async () => {
+    mockedGetMyQuestions.mockResolvedValue([]);
+    mockedListMyEvaluations.mockResolvedValue([
+      {
+        evaluationId: EVAL_ID,
+        evaluationType: "DIRECTOR_PEER",
+        subjectDirectorName: "Jane Doe",
+        year: 2026,
+        evaluationStatus: "LAUNCHED",
+        myStatus: "INVITED",
+        totalQuestions: 0,
+        answeredQuestions: 0,
+        subjectName: "Jane Doe",
+      },
+    ]);
+
+    renderPage();
+
+    expect(
+      await screen.findByText("Director Peer-to-Peer Evaluation Questionnaire — Evaluating Jane Doe"),
+    ).toBeInTheDocument();
   });
 
   it("saves a new rating and submits the evaluation", async () => {

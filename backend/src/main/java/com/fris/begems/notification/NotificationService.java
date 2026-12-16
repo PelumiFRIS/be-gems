@@ -236,6 +236,17 @@ public class NotificationService {
                         + frontendUrl + "/login");
     }
 
+    public void sendDirectorLinked(User user, Director director) {
+        String org = organizationName(user.getOrganizationId());
+        email(user, "You've been added as a director on BE-GEMS",
+                "Dear " + user.getFirstName() + ",\n\n"
+                        + "You've been added as a director (\"" + director.getName() + "\") on BE-GEMS, the board "
+                        + "evaluation platform used by " + org + ".\n\n"
+                        + "Sign in with your existing email and password to see any evaluations you've been "
+                        + "invited to complete.\n\n"
+                        + frontendUrl + "/login");
+    }
+
     public void sendPasswordReset(User user) {
         email(user, "Your BE-GEMS password was reset",
                 "Dear " + user.getFirstName() + ",\n\n"

@@ -93,7 +93,9 @@ export interface DirectorSummary {
 
 export interface InviteDirectorResponse {
   email: string;
-  temporaryPassword: string;
+  /** Null when this person already had a portal login (e.g. an admin who is also a director) — their
+   *  existing account was linked instead of a new one being created, so there's no new password to share. */
+  temporaryPassword: string | null;
 }
 
 export interface BulkUploadRowError {

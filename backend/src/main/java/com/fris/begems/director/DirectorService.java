@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -286,9 +287,19 @@ public class DirectorService {
         if (director.getEmail() == null || director.getEmail().isBlank()) {
             throw ApiException.badRequest("This director needs an email address before they can be invited");
         }
-        if (userRepository.existsByOrganizationIdAndEmailIgnoreCase(principal.getOrganizationId(),
-                director.getEmail())) {
-            throw ApiException.conflict("An account with this email already exists in your organisation");
+        Optional<User> existingUser = userRepository.findByOrganizationIdAndEmailIgnoreCase(
+                principal.getOrganizationId(), director.getEmail());
+        if (existingUser.isPresent()) {
+            // This person already has a portal login under another role (e.g. the Company Secretary is also
+            // a director) — link the existing account rather than blocking the invite with no way forward.
+            User user = existingUser.get();
+            director.setUserId(user.getId());
+            directorRepository.save(director);
+            auditLogService.record(principal, AuditAction.DIRECTOR_INVITED, AuditEntityType.DIRECTOR,
+                    director.getId(),
+                    "Linked \"" + director.getName() + "\" to their existing portal account");
+            notificationService.sendDirectorLinked(user, director);
+            return new InviteDirectorResponse(director.getEmail(), null);
         }
 
         String temporaryPassword = temporaryPasswordGenerator.generate();

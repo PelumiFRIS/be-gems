@@ -434,6 +434,7 @@ label {
 }
 
 .sidebar {
+  position: relative;
   width: 260px;
   flex-shrink: 0;
   background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
@@ -441,6 +442,67 @@ label {
   padding: 24px 0 20px;
   display: flex;
   flex-direction: column;
+  transition: width 150ms ease;
+}
+
+.sidebar-collapse-toggle {
+  position: absolute;
+  top: 28px;
+  right: -12px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #2c2308;
+  border: 2px solid var(--primary-dark);
+  cursor: pointer;
+  z-index: 1;
+}
+
+.sidebar-collapse-toggle svg {
+  width: 13px;
+  height: 13px;
+  transition: transform 150ms ease;
+}
+
+.sidebar-collapsed .sidebar-collapse-toggle svg {
+  transform: rotate(180deg);
+}
+
+.sidebar-collapsed {
+  width: 76px;
+}
+
+.sidebar-collapsed .sidebar-product-name,
+.sidebar-collapsed .sidebar-product-tagline,
+.sidebar-collapsed .sidebar-org,
+.sidebar-collapsed .sidebar-link-label,
+.sidebar-collapsed .sidebar-user-info,
+.sidebar-collapsed .sidebar-footer {
+  display: none;
+}
+
+.sidebar-collapsed .sidebar-brand {
+  padding: 0 0 18px;
+  display: flex;
+  justify-content: center;
+}
+
+.sidebar-collapsed .sidebar-brand-logo {
+  margin-bottom: 0;
+}
+
+.sidebar-collapsed .sidebar-links a {
+  justify-content: center;
+  padding: 10px;
+}
+
+.sidebar-collapsed .sidebar-user {
+  justify-content: center;
+  padding: 12px 0;
 }
 
 .sidebar-brand {

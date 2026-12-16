@@ -35,11 +35,14 @@ app:
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5175}
   frontend-url: ${FRONTEND_URL:http://localhost:5175}
   mail:
-    # log | resend | brevo | smtp. Render's free tier blocks outbound SMTP, so production uses
-    # Resend's or Brevo's HTTP API instead.
+    # log | resend | brevo | graph | smtp. Render's free tier blocks outbound SMTP, so production
+    # uses an HTTP API instead: Resend/Brevo, or Microsoft Graph's sendMail for a Microsoft 365 mailbox.
     provider: ${MAIL_PROVIDER:log}
     resend-api-key: ${RESEND_API_KEY:}
     brevo-api-key: ${BREVO_API_KEY:}
+    graph-tenant-id: ${GRAPH_TENANT_ID:}
+    graph-client-id: ${GRAPH_CLIENT_ID:}
+    graph-client-secret: ${GRAPH_CLIENT_SECRET:}
     from-address: ${MAIL_FROM_ADDRESS:}
     from-name: ${MAIL_FROM_NAME:BE-GEMS}
   notifications:

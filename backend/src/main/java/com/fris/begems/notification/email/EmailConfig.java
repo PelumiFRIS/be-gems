@@ -18,6 +18,9 @@ public class EmailConfig {
     public EmailSender emailSender(@Value("${app.mail.provider:log}") String provider,
             @Value("${app.mail.brevo-api-key:}") String brevoApiKey,
             @Value("${app.mail.resend-api-key:}") String resendApiKey,
+            @Value("${app.mail.graph-tenant-id:}") String graphTenantId,
+            @Value("${app.mail.graph-client-id:}") String graphClientId,
+            @Value("${app.mail.graph-client-secret:}") String graphClientSecret,
             @Value("${app.mail.from-address:}") String fromAddress,
             @Value("${app.mail.from-name:BE-GEMS}") String fromName,
             ObjectProvider<JavaMailSender> javaMailSender) {
@@ -39,6 +42,16 @@ public class EmailConfig {
                 }
                 log.info("Sending email through Resend as {}", fromAddress);
                 return new ResendEmailSender(resendApiKey, fromAddress, fromName);
+            }
+            case "graph" -> {
+                if (graphTenantId.isBlank() || graphClientId.isBlank() || graphClientSecret.isBlank()
+                        || fromAddress.isBlank()) {
+                    log.warn("app.mail.provider=graph but GRAPH_TENANT_ID/GRAPH_CLIENT_ID/GRAPH_CLIENT_SECRET/"
+                            + "MAIL_FROM_ADDRESS is missing; emails will only be logged");
+                    return new LoggingEmailSender();
+                }
+                log.info("Sending email through Microsoft Graph as {}", fromAddress);
+                return new GraphEmailSender(graphTenantId, graphClientId, graphClientSecret, fromAddress);
             }
             case "smtp" -> {
                 JavaMailSender mailSender = javaMailSender.getIfAvailable();

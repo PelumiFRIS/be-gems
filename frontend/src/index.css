@@ -15,6 +15,7 @@
   --text: #17212e;
   --text-muted: #5c6b7f;
   --text-faint: #8895a7;
+  --heading: var(--primary-dark);
   --danger: #b3261e;
   --danger-bg: #fbeae9;
   --success: #1c7a4c;
@@ -46,6 +47,7 @@ body[data-theme="dark"] .app-shell {
   --text: #e7ebf2;
   --text-muted: #9aa8bc;
   --text-faint: #6d7c91;
+  --heading: #7fb0e0;
   --danger-bg: #3a211f;
   --success-bg: #163828;
   --warning-bg: #3a2c12;
@@ -200,7 +202,7 @@ label {
 
 .session-notice {
   background: var(--info-bg);
-  color: var(--primary-dark);
+  color: var(--heading);
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
@@ -376,7 +378,7 @@ label {
 
 .auth-card h1 {
   margin: 0 0 6px;
-  color: var(--primary-dark);
+  color: var(--heading);
   font-size: 27px;
 }
 
@@ -905,7 +907,7 @@ button.notification-item.unread::before {
 
 .page-header h1 {
   margin: 0 0 4px;
-  color: var(--primary-dark);
+  color: var(--heading);
   font-size: 26px;
 }
 
@@ -926,7 +928,7 @@ button.notification-item.unread::before {
 .dashboard-section h2 {
   margin: 0 0 16px;
   font-size: 18px;
-  color: var(--primary-dark);
+  color: var(--heading);
 }
 
 .key-reveal {
@@ -1336,7 +1338,7 @@ button.notification-item.unread::before {
   font-family: var(--font-display);
   font-size: 30px;
   font-weight: 700;
-  color: var(--primary-dark);
+  color: var(--heading);
   line-height: 1;
 }
 
@@ -1418,7 +1420,7 @@ button.notification-item.unread::before {
 
 .empty-state h2 {
   margin: 0 0 8px;
-  color: var(--primary-dark);
+  color: var(--heading);
 }
 
 .empty-state p {
@@ -1595,7 +1597,7 @@ button.link-button.danger-link {
 
 .profile-header h1 {
   margin: 0 0 8px;
-  color: var(--primary-dark);
+  color: var(--heading);
   font-size: 26px;
 }
 

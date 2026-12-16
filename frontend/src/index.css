@@ -476,6 +476,7 @@ label {
   width: 76px;
 }
 
+.sidebar-collapsed .sidebar-brand-logo,
 .sidebar-collapsed .sidebar-product-name,
 .sidebar-collapsed .sidebar-product-tagline,
 .sidebar-collapsed .sidebar-org,
@@ -487,12 +488,6 @@ label {
 
 .sidebar-collapsed .sidebar-brand {
   padding: 0 0 18px;
-  display: flex;
-  justify-content: center;
-}
-
-.sidebar-collapsed .sidebar-brand-logo {
-  margin-bottom: 0;
 }
 
 .sidebar-collapsed .sidebar-links a {
